@@ -4,7 +4,7 @@ compatibility_date = "2024-09-25"
 
 [triggers]
 # Run daily at 12 AM Pacific (≈07:00 UTC)
-crons = ["20 7 * * *"]
+crons = ["55 7 * * *"]
 
 [vars]
 # Optional — for local testing; better to set in Dashboard as a secret
