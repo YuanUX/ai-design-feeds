@@ -214,6 +214,25 @@ const INITIAL_SIZE = 8;
 const initial = LIST.slice(0, INITIAL_SIZE);
 const remaining = LIST.slice(INITIAL_SIZE);
 
+// extract real topics from article categories
+const catCount = new Map<string, number>();
+const catNorm = new Map<string, string>();
+for (const e of entries) {
+  if (!e.category) continue;
+  const raw = e.category.trim();
+  const key = raw.toLowerCase().replace(/[/].*$/, '').trim();
+  if (!key) continue;
+  catCount.set(key, (catCount.get(key) || 0) + 1);
+  if (!catNorm.has(key)) {
+    const specials: Record<string, string> = { ai: 'AI', ux: 'UX', ui: 'UI' };
+    catNorm.set(key, specials[key] || raw.replace(/[/].*$/, '').trim().replace(/\b\w/g, c => c.toUpperCase()));
+  }
+}
+const topics = [...catCount.entries()]
+  .sort((a, b) => b[1] - a[1])
+  .slice(0, 8)
+  .map(([key]) => catNorm.get(key)!);
+
 const jsonData = JSON.stringify(LIST.map(e => ({
   title: e.title,
   link: e.link,
@@ -261,13 +280,11 @@ const jsonData = JSON.stringify(LIST.map(e => ({
 
       <!-- Nav -->
       <nav class="mt-6 border-t border-border">
-        <ul class="flex flex-wrap gap-6 py-3 text-sm">
-          <li><a class="hover:underline" href="#latest">Latest</a></li>
-          <li><a class="hover:underline" href="#">Featured</a></li>
-          <li><a class="hover:underline" href="#">AI</a></li>
-          <li><a class="hover:underline" href="#">Design</a></li>
-          <li><a class="hover:underline" href="#">Sustainability</a></li>
-          <li><a class="hover:underline" href="#">Opinion</a></li>
+        <ul id="topic-nav" class="flex flex-wrap gap-6 py-3 text-sm">
+          <li><a data-topic="" class="hover:underline" href="#">Latest</a></li>
+          {topics.map(t => (
+            <li><a data-topic={t} class="hover:underline" href="#">{t}</a></li>
+          ))}
         </ul>
       </nav>
 
@@ -315,7 +332,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
       <section id="latest" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <!-- List -->
         <div class="lg:col-span-2">
-          <h3 class="text-2xl font-semibold mb-6">Latest Stories <span class="text-sm font-normal text-muted-foreground">({entries.length > 1 ? entries.length - 1 : 0} articles)</span></h3>
+          <h3 class="text-2xl font-semibold mb-6">Latest Stories</h3>
         <ul id="feed-list" class="space-y-6">
           {initial.map((e) => (
             <li data-article class="grid grid-cols-1 sm:grid-cols-[240px_1fr] gap-4 border-b border-border pb-6">
@@ -420,21 +437,31 @@ const jsonData = JSON.stringify(LIST.map(e => ({
 
       <script>
         (function() {
-          const btn  = document.getElementById('load-more');
-          const list = document.getElementById('feed-list');
-          const all  = window.__articles || [];
-          const STEP = 10;
+          var all  = window.__articles || [];
+          var nav  = document.getElementById('topic-nav');
+          var list = document.getElementById('feed-list');
+          var btn  = document.getElementById('load-more');
+          var STEP = 10;
+          var INIT = 8;
+          var active = '';
+          var busy = false;
+
+          function getSource() {
+            if (!active) return all;
+            var a = active.toLowerCase();
+            return all.filter(function(e) {
+              return e.category && e.category.toLowerCase().indexOf(a) !== -1;
+            });
+          }
 
           function getShown() {
             return list ? list.querySelectorAll(':scope > [data-article]').length : 0;
           }
 
-          let shown = getShown();
-          let busy = false;
-
-          function setBtnLabel() {
+          function setBtnLabel(source) {
             if (!btn) return;
-            const left = all.length - shown;
+            var shown = getShown();
+            var left = source.length - shown;
             if (left > 0) {
               btn.textContent = 'Load more \u2193';
               btn.disabled = false;
@@ -452,7 +479,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
               ? '<span class="inline-flex items-center rounded-md border border-[var(--border)] px-2 py-1 text-xs uppercase tracking-wide bg-[var(--color-accent)] text-[var(--accent-foreground)]">' + e.category.replace(/</g, '&lt;') + '</span>'
               : '';
             var summary = e.summary
-              ? '<p class="mt-2" style="color:var(--color-muted-foreground)">' + e.summary.replace(/</g, '&lt;') + '</p>'
+              ? '<p class="mt-2 text-muted-foreground">' + e.summary.replace(/</g, '&lt;') + '</p>'
               : '';
             var date = new Date(e.date).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
             var mins = e.minutes ? '<span aria-hidden="true">\u2022</span><span>' + e.minutes + ' min read</span>' : '';
@@ -461,27 +488,49 @@ const jsonData = JSON.stringify(LIST.map(e => ({
               + img + '</a><div>' + cat
               + '<h4 class="mt-2 text-xl font-semibold leading-snug"><a class="hover:underline" href="' + e.link.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer">' + e.title + '</a></h4>'
               + summary
-              + '<div class="mt-3 flex items-center gap-3 text-sm" style="color:var(--color-muted-foreground)">'
+              + '<div class="mt-3 flex items-center gap-3 text-sm text-muted-foreground">'
               + '<span class="inline-flex items-center rounded-full border border-[var(--border)] px-2 py-0.5">' + e.source.replace(/</g, '&lt;') + '</span>'
               + '<time datetime="' + e.date + '">' + date + '</time>'
               + mins + '</div></div></li>';
+          }
+
+          function renderList(source, start, count) {
+            if (!list) return;
+            var end = Math.min(start + count, source.length);
+            if (start >= end) return;
+            var html = '';
+            for (var i = start; i < end; i++) html += itemHTML(source[i]);
+            var tpl = document.createElement('template');
+            tpl.innerHTML = html;
+            list.appendChild(tpl.content);
+          }
+
+          function applyFilter(topic) {
+            if (busy) return;
+            active = topic;
+            var source = getSource();
+            if (list) list.innerHTML = '';
+            renderList(source, 0, INIT);
+            setBtnLabel(source);
+            var links = nav ? nav.querySelectorAll('[data-topic]') : [];
+            for (var i = 0; i < links.length; i++) {
+              var link = links[i];
+              if ((link.getAttribute('data-topic') || '') === topic) {
+                link.style.fontWeight = 'bold';
+              } else {
+                link.style.fontWeight = '';
+              }
+            }
           }
 
           function renderMore() {
             if (busy || !list) return;
             busy = true;
             try {
-              shown = getShown();
-              var start = shown;
-              var end = Math.min(start + STEP, all.length);
-              if (start >= end) { setBtnLabel(); return; }
-              var html = '';
-              for (var i = start; i < end; i++) html += itemHTML(all[i]);
-              var tpl = document.createElement('template');
-              tpl.innerHTML = html;
-              list.appendChild(tpl.content);
-              shown = end;
-              setBtnLabel();
+              var source = getSource();
+              var shown = getShown();
+              renderList(source, shown, STEP);
+              setBtnLabel(source);
             } catch (err) {
               console.error('[AIDesignFeeds] renderMore error:', err);
             } finally {
@@ -490,9 +539,14 @@ const jsonData = JSON.stringify(LIST.map(e => ({
           }
 
           document.addEventListener('DOMContentLoaded', function() {
-            shown = getShown();
-            setBtnLabel();
+            setBtnLabel(all);
             if (btn) btn.addEventListener('click', renderMore);
+            if (nav) nav.addEventListener('click', function(e) {
+              var link = e.target.closest('[data-topic]');
+              if (!link) return;
+              e.preventDefault();
+              applyFilter(link.getAttribute('data-topic') || '');
+            });
           });
         })();
       </script>
