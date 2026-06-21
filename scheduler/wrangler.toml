@@ -7,5 +7,6 @@ compatibility_date = "2024-09-25"
 crons = ["55 7 * * *"]
 
 [vars]
-# Optional — for local testing; better to set in Dashboard as a secret
 DEPLOY_HOOK_URL = "https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/04db4e6d-5a74-4573-bb16-e01e42c58f72"
+CACHE_REFRESH_URL = "https://cache.aidesignfeeds.com/api/refresh"
+CACHE_REFRESH_TOKEN = ""

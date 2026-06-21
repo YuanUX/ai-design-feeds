@@ -1,11 +1,6 @@
 ---
 import '../styles/theme.css';
 import BaseHead from '../components/BaseHead.astro';
-//import Header from '../components/Header.astro';
-import Footer from '../components/Footer.astro';
-
-// ⬇️ dynamic import avoids bundling issues
-const { default: Parser } = await import('rss-parser');
 
 type Entry = {
   title: string;
@@ -18,201 +13,192 @@ type Entry = {
   minutes?: number | null;
 };
 
+type CacheArticle = {
+  title: string;
+  link: string;
+  date: string;
+  source: string;
+  image: string | null;
+  summary: string | null;
+  minutes: number | null;
+};
 
-const PLACEHOLDER = '/placeholder.png';
+const CACHE_API = 'https://cache.aidesignfeeds.com/api/articles';
 
-
-const FEEDS = [
-  // --- Design & UX ---
-  { name: 'UX Collective', url: 'https://uxdesign.cc/feed' },
-  { name: 'Nielsen Norman Group', url: 'https://www.nngroup.com/articles/rss/' },
-  { name: 'Smashing Magazine – Design', url: 'https://www.smashingmagazine.com/category/design/feed/' },
-  { name: 'A List Apart', url: 'https://alistapart.com/main/feed/' },
-  { name: 'Sidebar.io', url: 'https://sidebar.io/feed.xml' },
-
-  // --- AI / Tech / Innovation ---
-  { name: 'OpenAI Blog', url: 'https://openai.com/blog/rss.xml' },
-  { name: 'Google AI Blog', url: 'https://ai.googleblog.com/feeds/posts/default?alt=rss' },
-  { name: 'Anthropic Blog', url: 'https://www.anthropic.com/feed.xml' },
-  { name: 'Hugging Face Blog', url: 'https://huggingface.co/blog/feed.xml' },
-  { name: 'MIT Technology Review – AI', url: 'https://www.technologyreview.com/feed/topic/artificial-intelligence/' },
-
-  // --- Product & Design Systems ---
-  { name: 'Figma Blog', url: 'https://www.figma.com/blog/feed.xml' },
-  { name: 'Adobe Design Blog', url: 'https://blog.adobe.com/en/topics/design/rss.xml' },
-  { name: 'Google Design', url: 'https://design.google/library/feed.xml' },
-  { name: 'Spotify Design', url: 'https://spotify.design/rss.xml' },
-
-  // --- Future / Innovation ---
-  { name: 'Fast Company – Innovation', url: 'https://www.fastcompany.com/rss/section/innovation' },
-  { name: 'Wired AI', url: 'https://www.wired.com/feed/tag/ai/latest/rss' },
-  { name: 'The Verge – AI', url: 'https://www.theverge.com/rss/ai/index.xml' },
-];
-
-const parser = new Parser({
-  timeout: 15000,
-  headers: { 'User-Agent': 'aidesignfeeds.com (Astro RSS Aggregator)' },
-});
-
-// ---------------- helpers ----------------
-function normalizeUrl(raw?: string | null) {
-  if (!raw) return '';
+async function fetchFromCache(): Promise<Entry[] | null> {
   try {
-    const u = new URL(raw);
-    ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','utm_id','gclid','fbclid','igshid'].forEach(p => u.searchParams.delete(p));
-    if (u.pathname !== '/' && u.pathname.endsWith('/')) u.pathname = u.pathname.slice(0, -1);
-    return u.toString();
-  } catch {
-    return raw || '';
-  }
-}
-
-function parseDate(item: any): Date {
-  const cands = [item.isoDate, item.pubDate, item.updated, item.published, item?.dc?.date].filter(Boolean);
-  for (const d of cands) {
-    const dt = new Date(d);
-    if (!isNaN(+dt)) return dt;
-  }
-  return new Date(0);
-}
-
-function pickImage(item: any): string | null {
-  if (item.enclosure?.url) return item.enclosure.url;
-  const m1 = item['media:content']?.url || item['media:content']?.$?.url;
-  if (m1) return m1;
-  const m2 = item['media:thumbnail']?.url || item['media:thumbnail']?.$?.url;
-  if (m2) return m2;
-  const html = item['content:encoded'] || item.content || '';
-  const match = typeof html === 'string' ? html.match(/<img[^>]+src=["']([^"']+)["']/i) : null;
-  if (match?.[1]) return match[1];
-  if (item.image) return item.image;
-  return null;
-}
-
-function textOnly(htmlOrText: string | undefined): string {
-  if (!htmlOrText) return '';
-  const txt = htmlOrText.replace?.(/<[^>]+>/g, '') ?? htmlOrText;
-  return txt.replace(/\s+/g, ' ').trim();
-}
-
-function estimateMinutes(text: string | undefined): number | null {
-  if (!text) return null;
-  const words = text.split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.round(words / 220)) || 1;
-}
-
-function firstCategory(item: any): string | null {
-  const cats = Array.isArray(item.categories) ? item.categories : (item.category ? [item.category] : []);
-  if (!cats?.length) return null;
-  return String(cats[0]).trim() || null;
-}
-
-
-function clampWords(s: string, max = 45): string {
-  if (!s) return '';
-  const parts = s.split(/\s+/).filter(Boolean);
-  if (parts.length <= max) return s;
-  return parts.slice(0, max).join(' ') + '…';
-}
-
-
-// Resolve relative -> absolute using the page URL as base
-function resolveUrl(base: string, candidate?: string | null) {
-  try { return candidate ? new URL(candidate, base).toString() : null; } catch { return null; }
-}
-
-async function fetchOGImage(pageUrl: string): Promise<string | null> {
-  try {
-    const res = await fetch(pageUrl, {
-      headers: { 'User-Agent': 'aidesignfeeds.com (Astro build crawler)' },
-      redirect: 'follow',
-      // No need for referrer here; this is server-side fetch at build time
-    });
+    const res = await fetch(CACHE_API, { signal: AbortSignal.timeout(8000) });
     if (!res.ok) return null;
-    const html = await res.text();
-
-    // Try common meta tags in priority order
-    const grab = (prop: string, attr = 'property') => {
-      const re = new RegExp(`<meta[^>]+${attr}=["']${prop}["'][^>]*content=["']([^"']+)["']`, 'i');
-      const m = html.match(re);
-      return m?.[1] || null;
-    };
-
-    const candidates = [
-      grab('og:image'),
-      grab('og:image:secure_url'),
-      grab('twitter:image', 'name'),
-      // some sites:
-      grab('parsely-image', 'name'),
-      // fallback: first <img> in article (rough)
-      (html.match(/<img[^>]+src=["']([^"']+)["']/i)?.[1] ?? null),
-    ].filter(Boolean) as string[];
-
-    if (!candidates.length) return null;
-    // Resolve relative to the article URL
-    const abs = resolveUrl(pageUrl, candidates[0]);
-    return abs;
+    const data: { articles: CacheArticle[] } = await res.json();
+    if (!data.articles?.length) return null;
+    return data.articles.map(a => ({
+      ...a,
+      date: new Date(a.date),
+    }));
   } catch {
     return null;
   }
 }
 
+let entries: Entry[] = [];
 
-const FETCH_CAP = 30; // don't over-fetch during build
-let fetchedCount = 0;
+const cached = await fetchFromCache();
+if (cached) {
+  entries = cached.slice(0, 100);
+} else {
+  // Fallback: direct RSS parsing
+  const { default: Parser } = await import('rss-parser');
 
-async function getFeed(url: string, source: string): Promise<Entry[]> {
-  try {
-    const feed = await parser.parseURL(url);
-    const items = feed.items || [];
+  const FEEDS = [
+    { name: 'UX Collective', url: 'https://uxdesign.cc/feed' },
+    { name: 'A List Apart', url: 'https://alistapart.com/main/feed/' },
+    { name: 'Sidebar.io', url: 'https://sidebar.io/feed.xml' },
+    { name: 'UX Planet', url: 'https://uxplanet.org/feed' },
+    { name: 'Hugging Face Blog', url: 'https://huggingface.co/blog/feed.xml' },
+    { name: 'MIT Technology Review – AI', url: 'https://www.technologyreview.com/feed/topic/artificial-intelligence/' },
+    { name: 'Google Research', url: 'https://blog.research.google/feeds/posts/default?alt=rss' },
+    { name: 'Meta AI', url: 'https://ai.meta.com/blog/rss/' },
+    { name: 'DeepLearning.AI', url: 'https://www.deeplearning.ai/blog/feed/' },
+    { name: 'AssemblyAI Blog', url: 'https://www.assemblyai.com/blog/rss/' },
+    { name: 'Figma Blog', url: 'https://www.figma.com/blog/feed.xml' },
+    { name: 'Wired AI', url: 'https://www.wired.com/feed/tag/ai/latest/rss' },
+    { name: 'The Verge – AI', url: 'https://www.theverge.com/rss/ai/index.xml' },
+    { name: 'TechCrunch – AI', url: 'https://techcrunch.com/category/artificial-intelligence/feed/' },
+    { name: 'Ars Technica – AI', url: 'https://feeds.arstechnica.com/arstechnica/ai' },
+  ];
 
-    return await Promise.all(items.map(async (item: any) => {
-      const raw = textOnly(item.contentSnippet || item.summary || item['content:encoded'] || item.content || '');
-      const summary = clampWords(raw, 45);
+  const parser = new Parser({
+    timeout: 10000,
+    headers: { 'User-Agent': 'aidesignfeeds.com' },
+  });
 
-      let image = pickImage(item);
-      if (!image && fetchedCount < FETCH_CAP && item.link) {
-        const og = await fetchOGImage(item.link);
-        if (og) image = og;
-        fetchedCount++;
-      }
+  function textOnly(htmlOrText: string | undefined): string {
+    if (!htmlOrText) return '';
+    const txt = htmlOrText.replace?.(/<[^>]+>/g, '') ?? htmlOrText;
+    return txt.replace(/\s+/g, ' ').trim();
+  }
 
-      return {
+  function clampWords(s: string, max = 45): string {
+    if (!s) return '';
+    const parts = s.split(/\s+/).filter(Boolean);
+    if (parts.length <= max) return s;
+    return parts.slice(0, max).join(' ') + '…';
+  }
+
+  function normalizeUrl(raw?: string | null) {
+    if (!raw) return '';
+    try {
+      const u = new URL(raw);
+      ['utm_source','utm_medium','utm_campaign','utm_term','utm_content','utm_id','gclid','fbclid','igshid'].forEach(p => u.searchParams.delete(p));
+      if (u.pathname !== '/' && u.pathname.endsWith('/')) u.pathname = u.pathname.slice(0, -1);
+      return u.toString();
+    } catch {
+      return raw || '';
+    }
+  }
+
+  function parseDate(item: any): Date {
+    const cands = [item.isoDate, item.pubDate, item.updated, item.published, item?.dc?.date].filter(Boolean);
+    for (const d of cands) {
+      const dt = new Date(d);
+      if (!isNaN(+dt)) return dt;
+    }
+    return new Date(0);
+  }
+
+  function firstCategory(item: any): string | null {
+    const cats = Array.isArray(item.categories) ? item.categories : (item.category ? [item.category] : []);
+    if (!cats?.length) return null;
+    return String(cats[0]).trim() || null;
+  }
+
+  function estimateMinutes(text: string | undefined): number | null {
+    if (!text) return null;
+    const words = text.split(/\s+/).filter(Boolean).length;
+    return Math.max(1, Math.round(words / 220)) || 1;
+  }
+
+  function pickImage(item: any): string | null {
+    if (item.enclosure?.url) return item.enclosure.url;
+    const m1 = item['media:content']?.url || item['media:content']?.$?.url;
+    if (m1) return m1;
+    const m2 = item['media:thumbnail']?.url || item['media:thumbnail']?.$?.url;
+    if (m2) return m2;
+    const html = item['content:encoded'] || item.content || '';
+    const match = typeof html === 'string' ? html.match(/<img[^>]+src=["']([^"']+)["']/i) : null;
+    if (match?.[1]) return match[1];
+    return null;
+  }
+
+  function resolveUrl(base: string, candidate?: string | null) {
+    try { return candidate ? new URL(candidate, base).toString() : null; } catch { return null; }
+  }
+
+  async function fetchOGImage(pageUrl: string): Promise<string | null> {
+    try {
+      const res = await fetch(pageUrl, {
+        headers: { 'User-Agent': 'aidesignfeeds.com' },
+        signal: AbortSignal.timeout(5000),
+        redirect: 'follow',
+      });
+      if (!res.ok) return null;
+      const html = await res.text();
+      const grab = (prop: string, attr = 'property') => {
+        const re = new RegExp(`<meta[^>]+${attr}=["']${prop}["'][^>]*content=["']([^"']+)["']`, 'i');
+        const m = html.match(re);
+        return m?.[1] || null;
+      };
+      const candidates = [grab('og:image'), grab('twitter:image', 'name')].filter(Boolean);
+      if (!candidates.length) return null;
+      return resolveUrl(pageUrl, candidates[0]);
+    } catch {
+      return null;
+    }
+  }
+
+  const arrays = await Promise.all(FEEDS.map(f => (async () => {
+    try {
+      const feed = await parser.parseURL(f.url);
+      return (feed.items || []).map(item => ({
         title: (item.title || 'Untitled').trim(),
         link: normalizeUrl(item.link || '#'),
         date: parseDate(item),
-        source,
-        image: image || null,
+        source: f.name,
+        image: pickImage(item),
         category: firstCategory(item),
-        summary,
-        minutes: estimateMinutes(raw),
-      };
-    }));
-  } catch {
-    return [];
-  }
+        summary: clampWords(textOnly(item.contentSnippet || item.summary || item['content:encoded'] || item.content || ''), 45),
+        minutes: estimateMinutes(item.contentSnippet || item.summary || ''),
+      }));
+    } catch {
+      return [] as Entry[];
+    }
+  })()));
+
+  const seen = new Set<string>();
+  let all = arrays.flat()
+    .filter(e => e.link && e.title)
+    .filter(e => {
+      const key = `${e.title.toLowerCase()}::${e.link}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .sort((a, b) => b.date.getTime() - a.date.getTime());
+
+  // Fetch OG images for articles missing one (cap at 15)
+  let ogFetched = 0;
+  all = await Promise.all(all.slice(0, 100).map(async (e) => {
+    if (e.image || ogFetched >= 15) return e;
+    const og = await fetchOGImage(e.link);
+    ogFetched++;
+    return { ...e, image: og || e.image };
+  }));
+
+  entries = all.slice(0, 100);
+  console.error(`[AIDesignFeeds] Fallback: ${entries.length} entries, LIST: ${Math.max(0, entries.length - 1)}`);
 }
 
-
-
-const arrays = await Promise.all(FEEDS.map(f => getFeed(f.url, f.name)));
-
-// de-dupe
-const seen = new Set<string>();
-const all = arrays
-  .flat()
-  .filter(e => e.link && e.title && e.image)        // 👈 skip entries without image
-  .filter(e => {
-    const key = `${e.title.toLowerCase()}::${e.link}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  })
-  .sort((a, b) => b.date.getTime() - a.date.getTime());
-
-const entries = all.slice(0, 100);
-
-// Formatters
+console.error(`[AIDesignFeeds] Total entries: ${entries.length}`);
 function fmtDate(d: Date) {
   return d && !isNaN(+d)
     ? d.toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' })
@@ -224,9 +210,20 @@ const HERO = entries[0];
 const LIST = entries.slice(1);
 
 // paginate list client-side
-const INITIAL_SIZE = 15; // show 10 under "Latest Stories" before load more
+const INITIAL_SIZE = 8;
 const initial = LIST.slice(0, INITIAL_SIZE);
 const remaining = LIST.slice(INITIAL_SIZE);
+
+const jsonData = JSON.stringify(LIST.map(e => ({
+  title: e.title,
+  link: e.link,
+  date: e.date.toISOString(),
+  source: e.source,
+  image: e.image || '',
+  category: e.category || '',
+  summary: e.summary || '',
+  minutes: e.minutes || 0,
+}))).replace(/<\//g, '\\u003C/');
 ---
 <!doctype html>
 <html lang="en" class="scroll-smooth">
@@ -302,8 +299,8 @@ const remaining = LIST.slice(INITIAL_SIZE);
               {HERO.minutes && <span aria-hidden>•</span>}
               {HERO.minutes && <span>{HERO.minutes} min read</span>}
             </div>
-            <div class="mt-5">
-              <a href={HERO.link} target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-full bg-primary text-primary-foreground px-4 py-2 font-semibold shadow-sm">
+            <div class="mt-5 flex items-center gap-3">
+              <a href={HERO.link} target="_blank" rel="noopener noreferrer" class="hero-read-btn inline-flex items-center rounded-full bg-primary text-primary-foreground px-4 py-2 font-semibold shadow-sm">
                 Continue Reading
               </a>
             </div>
@@ -318,7 +315,7 @@ const remaining = LIST.slice(INITIAL_SIZE);
       <section id="latest" class="grid grid-cols-1 lg:grid-cols-3 gap-8">
         <!-- List -->
         <div class="lg:col-span-2">
-          <h3 class="text-2xl font-semibold mb-6">Latest Stories</h3>
+          <h3 class="text-2xl font-semibold mb-6">Latest Stories <span class="text-sm font-normal text-muted-foreground">({entries.length > 1 ? entries.length - 1 : 0} articles)</span></h3>
         <ul id="feed-list" class="space-y-6">
           {initial.map((e) => (
             <li data-article class="grid grid-cols-1 sm:grid-cols-[240px_1fr] gap-4 border-b border-border pb-6">
@@ -394,9 +391,10 @@ const remaining = LIST.slice(INITIAL_SIZE);
           <div class="rounded-xl border border-border bg-card p-6 shadow">
             <h5 class="text-lg font-semibold">Subscribe to our newsletter</h5>
             <p class="mt-2 text-muted-foreground">Get the latest articles delivered to your inbox every week.</p>
-            <form class="mt-4 grid grid-cols-1 gap-3" onsubmit="event.preventDefault()">
-              <input class="w-full rounded-md border border-border bg-[var(--color-input-background)] px-3 py-2" type="email" placeholder="Your email" />
-              <button class="rounded-md bg-primary text-primary-foreground px-4 py-2 font-semibold">Subscribe</button>
+            <form id="subscribe-form" class="mt-4 grid grid-cols-1 gap-3">
+              <input id="subscribe-email" class="w-full rounded-md border border-border bg-[var(--color-input-background)] px-3 py-2" type="email" placeholder="Your email" required />
+              <button id="subscribe-btn" class="rounded-md bg-primary text-primary-foreground px-4 py-2 font-semibold">Subscribe</button>
+              <p id="subscribe-msg" class="text-sm hidden"></p>
             </form>
           </div>
 
@@ -418,141 +416,150 @@ const remaining = LIST.slice(INITIAL_SIZE);
         </aside>
       </section>
 
-      <!-- Pass the remaining items to the browser as JSON -->
+      <script set:html={`window.__articles = ${jsonData};`}></script>
 
+      <script>
+        (function() {
+          const btn  = document.getElementById('load-more');
+          const list = document.getElementById('feed-list');
+          const all  = window.__articles || [];
+          const STEP = 10;
 
-      <template id="list-json">
-        {JSON.stringify(LIST.map(e => ({
-          title: e.title,
-          link: e.link,
-          date: e.date.toISOString(),
-          source: e.source,
-          image: e.image || null,
-          category: e.category || null,
-          summary: e.summary || null,
-          minutes: e.minutes || null,
-        })))}
-      </template>
+          function getShown() {
+            return list ? list.querySelectorAll(':scope > [data-article]').length : 0;
+          }
 
+          let shown = getShown();
+          let busy = false;
 
-
-      <script type="module">
-        const btn   = document.getElementById('load-more');
-        const list  = document.getElementById('feed-list');
-        const dataEl = document.getElementById('list-json');
-        let all = [];
-        try {
-          const raw = (dataEl?.textContent || '').trim();
-          all = raw ? JSON.parse(raw) : [];
-        } catch (e) {
-          console.error('[AIDesignFeeds] JSON parse failed:', e);
-          console.debug('[AIDesignFeeds] first 200 chars:', (dataEl?.textContent || '').slice(0, 200));
-          all = [];
-        }
-
-        const STEP = 10; // load 10 per click
-
-        // ✅ Count only <li data-article>
-        const getShown = () => list ? list.querySelectorAll(':scope > [data-article]').length : 0;
-        let shown = getShown();
-        let busy  = false;
-
-        // ✅ Use data-article to ensure counting works
-        function itemHTML(e) {
-          return `
-            <li data-article class="grid grid-cols-1 sm:grid-cols-[240px_1fr] gap-4 border-b border-[var(--border)] pb-6">
-              <a href="${e.link}" target="_blank" rel="noopener noreferrer"
-                class="block rounded-lg overflow-hidden bg-[var(--card)] border border-[var(--border)]">
-                ${
-                  e.image
-                    ? `<img class="w-full h-full object-cover object-center"
-                          src="${e.image}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">`
-                    : `<div class="w-full h-[120px] bg-[var(--muted)]"></div>`
-                }
-              </a>
-              <div>
-                ${
-                  e.category
-                    ? `<span class="inline-flex items-center rounded-md border border-[var(--border)] px-2 py-1 text-xs uppercase tracking-wide bg-[var(--color-accent)] text-[var(--accent-foreground)]">${e.category}</span>`
-                    : ``
-                }
-                <h4 class="mt-2 text-xl font-semibold leading-snug">
-                  <a class="hover:underline" href="${e.link}" target="_blank" rel="noopener noreferrer">${e.title}</a>
-                </h4>
-                ${e.summary ? `<p class="mt-2" style="color:var(--color-muted-foreground)">${e.summary}</p>` : ``}
-                <div class="mt-3 flex items-center gap-3 text-sm" style="color:var(--color-muted-foreground)">
-                  <span class="inline-flex items-center rounded-full border border-[var(--border)] px-2 py-0.5">${e.source}</span>
-                  <time datetime="${e.date}">
-                    ${new Date(e.date).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' })}
-                  </time>
-                  ${e.minutes ? `<span aria-hidden="true">•</span><span>${e.minutes} min read</span>` : ``}
-                </div>
-              </div>
-            </li>
-          `;
-        }
-
-        function setBtnLabel() {
-          if (!btn) return;
-          const left = Math.max(0, all.length - shown);
-          btn.textContent = left > 0
-            ? `Load more ↓`
-            : 'No more articles';
-          btn.disabled = left == 0;
-        }
-
-        function renderMore() {
-          if (busy || !list) return;
-          busy = true;
-
-          try {
-            shown = getShown(); // recheck how many <li data-article> we have
-
-            const start = shown;
-            const end   = Math.min(start + STEP, all.length);
-
-            if (start >= end) {
-              setBtnLabel();
-              return;
+          function setBtnLabel() {
+            if (!btn) return;
+            const left = all.length - shown;
+            if (left > 0) {
+              btn.textContent = 'Load more \u2193';
+              btn.disabled = false;
+            } else {
+              btn.textContent = 'No more articles';
+              btn.disabled = true;
             }
+          }
 
-            const next = all.slice(start, end);
-            const tpl = document.createElement('template');
-            tpl.innerHTML = next.map(itemHTML).join('');
-            list.appendChild(tpl.content);
+          function itemHTML(e) {
+            var img = e.image
+              ? '<img class="w-full h-full object-cover object-center" src="' + e.image.replace(/"/g, '&quot;') + '" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer">'
+              : '<div class="w-full h-[120px] bg-[var(--muted)]"></div>';
+            var cat = e.category
+              ? '<span class="inline-flex items-center rounded-md border border-[var(--border)] px-2 py-1 text-xs uppercase tracking-wide bg-[var(--color-accent)] text-[var(--accent-foreground)]">' + e.category.replace(/</g, '&lt;') + '</span>'
+              : '';
+            var summary = e.summary
+              ? '<p class="mt-2" style="color:var(--color-muted-foreground)">' + e.summary.replace(/</g, '&lt;') + '</p>'
+              : '';
+            var date = new Date(e.date).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+            var mins = e.minutes ? '<span aria-hidden="true">\u2022</span><span>' + e.minutes + ' min read</span>' : '';
+            return '<li data-article class="grid grid-cols-1 sm:grid-cols-[240px_1fr] gap-4 border-b border-[var(--border)] pb-6">'
+              + '<a href="' + e.link.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer" class="block rounded-lg overflow-hidden bg-[var(--card)] border border-[var(--border)]">'
+              + img + '</a><div>' + cat
+              + '<h4 class="mt-2 text-xl font-semibold leading-snug"><a class="hover:underline" href="' + e.link.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer">' + e.title + '</a></h4>'
+              + summary
+              + '<div class="mt-3 flex items-center gap-3 text-sm" style="color:var(--color-muted-foreground)">'
+              + '<span class="inline-flex items-center rounded-full border border-[var(--border)] px-2 py-0.5">' + e.source.replace(/</g, '&lt;') + '</span>'
+              + '<time datetime="' + e.date + '">' + date + '</time>'
+              + mins + '</div></div></li>';
+          }
 
-            shown = end;
+          function renderMore() {
+            if (busy || !list) return;
+            busy = true;
+            try {
+              shown = getShown();
+              var start = shown;
+              var end = Math.min(start + STEP, all.length);
+              if (start >= end) { setBtnLabel(); return; }
+              var html = '';
+              for (var i = start; i < end; i++) html += itemHTML(all[i]);
+              var tpl = document.createElement('template');
+              tpl.innerHTML = html;
+              list.appendChild(tpl.content);
+              shown = end;
+              setBtnLabel();
+            } catch (err) {
+              console.error('[AIDesignFeeds] renderMore error:', err);
+            } finally {
+              busy = false;
+            }
+          }
+
+          document.addEventListener('DOMContentLoaded', function() {
+            shown = getShown();
             setBtnLabel();
-          } catch (err) {
-            console.error('[AIDesignFeeds] renderMore error:', err);
-          } finally {
-            busy = false;
+            if (btn) btn.addEventListener('click', renderMore);
+          });
+        })();
+      </script>
+
+      <script>
+        const CACHE_DOMAIN = 'https://cache.aidesignfeeds.com';
+        const SUBSCRIBE_URL = 'https://subscribe.aidesignfeeds.com';
+
+        const heroBtn = document.querySelector('.hero-read-btn');
+        if (heroBtn) {
+          const original = heroBtn.getAttribute('href');
+          if (original && original !== '#') {
+            heroBtn.setAttribute('href', `${CACHE_DOMAIN}/read?url=${encodeURIComponent(original)}`);
           }
         }
 
-        // ✅ init
-        // ✅ wait until DOM is ready to ensure elements are rendered
-        document.addEventListener('DOMContentLoaded', () => {
-          shown = getShown();
-          setBtnLabel();
-          btn?.addEventListener('click', renderMore);
+        (async () => {
+          try {
+            const res = await fetch(`${CACHE_DOMAIN}/api/articles`);
+            if (res.ok) {
+              const data = await res.json();
+              if (data.count > 0) {
+                console.debug(`[AIDesignFeeds] Cache: ${data.count} articles, last refresh: ${data.lastRefresh}`);
+              }
+            }
+          } catch {}
+        })();
 
-          // 🧩 debug counts
-          console.debug('[AIDesignFeeds] getShown():', getShown(), 'all.length:', all.length);
-          console.debug('[AIDesignFeeds] totals:', {
-            initialShown: shown,
-            allItems: all.length
-          });
-        });
+        const subForm = document.getElementById('subscribe-form');
+        const subEmail = document.getElementById('subscribe-email');
+        const subBtn = document.getElementById('subscribe-btn');
+        const subMsg = document.getElementById('subscribe-msg');
 
+        subForm?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const email = subEmail.value.trim();
+          if (!email) return;
 
-        console.debug('[AIDesignFeeds] totals:', {
-          initialShown: shown,
-          allItems: all.length
+          subMsg.classList.add('hidden');
+          subBtn.disabled = true;
+          subBtn.textContent = 'Sending...';
+
+          try {
+            const res = await fetch(SUBSCRIBE_URL, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ email }),
+            });
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              subMsg.textContent = 'Check your inbox for confirmation!';
+              subMsg.style.color = 'var(--primary)';
+              subEmail.value = '';
+            } else {
+              throw new Error(data.error || 'Failed');
+            }
+          } catch {
+            subMsg.textContent = 'Something went wrong. Try again later.';
+            subMsg.style.color = 'var(--destructive)';
+          } finally {
+            subMsg.classList.remove('hidden');
+            subBtn.disabled = false;
+            subBtn.textContent = 'Subscribe';
+          }
         });
       </script>
 
     </main>
-    <Footer />
   </body>
 </html>

@@ -1,0 +1,7 @@
+name = "aidesignfeeds-subscribe"
+main = "worker.js"
+compatibility_date = "2024-09-25"
+
+[vars]
+# Resend audience ID — set this after creating your audience in Resend
+RESEND_AUDIENCE_ID = ""

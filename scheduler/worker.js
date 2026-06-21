@@ -1,44 +1,38 @@
-// scheduler/worker.js
-
-// This Cloudflare Worker automatically triggers a daily redeploy
-// of your Cloudflare Pages site (AI Design Feeds).
-// The schedule is defined in wrangler.toml under [triggers.crons].
-// Example: "0 7 * * *" = run daily at 07:00 UTC (midnight PT).
-
 export default {
-  // Optional: test endpoint to verify the Worker is alive.
-  // You can open this Worker’s URL in a browser to see "OK ✅".
   async fetch() {
     return new Response("AI Design Feeds Scheduler OK ✅", { status: 200 });
   },
 
-  // Scheduled handler — runs automatically when the cron trigger fires.
-  // Purpose: call Cloudflare Pages' deploy hook to start a new build.
   async scheduled(controller, env, ctx) {
-    // The deploy hook URL should be defined in wrangler.toml or Cloudflare Dashboard
-    // under Settings → Variables → Environment Variables.
-    const url = env.DEPLOY_HOOK_URL;
-
-    // If missing, log an error so you know the variable wasn't set.
-    if (!url) {
-      console.error("❌ Missing DEPLOY_HOOK_URL environment variable");
-      return;
+    // 1. Trigger Pages deploy
+    const deployHook = env.DEPLOY_HOOK_URL;
+    if (deployHook) {
+      try {
+        const res = await fetch(deployHook, { method: "POST" });
+        if (res.ok) {
+          console.log("✅ Triggered redeploy:", res.status);
+        } else {
+          console.error("❌ Deploy hook failed:", res.status, await res.text());
+        }
+      } catch (err) {
+        console.error("❌ Deploy hook error:", err);
+      }
     }
 
-    try {
-      // POST to the deploy hook endpoint to trigger a new Pages build.
-      const res = await fetch(url, { method: "POST" });
-
-      // If the hook didn’t return 200 OK, throw an error for visibility.
-      if (!res.ok) {
-        throw new Error(`Deploy hook failed: ${res.status} ${await res.text()}`);
+    // 2. Refresh the KV article cache
+    const cacheUrl = env.CACHE_REFRESH_URL;
+    const cacheToken = env.CACHE_REFRESH_TOKEN;
+    if (cacheUrl && cacheToken) {
+      try {
+        const res = await fetch(`${cacheUrl}?token=${cacheToken}`, { method: "POST" });
+        if (res.ok) {
+          console.log("✅ Cache refreshed:", res.status);
+        } else {
+          console.error("❌ Cache refresh failed:", res.status, await res.text());
+        }
+      } catch (err) {
+        console.error("❌ Cache refresh error:", err);
       }
-
-      // Log a success message in the Worker logs.
-      console.log("✅ Triggered redeploy:", res.status);
-    } catch (err) {
-      // Catch any network or runtime errors during the fetch.
-      console.error("❌ Failed to trigger deploy:", err);
     }
   },
 };
