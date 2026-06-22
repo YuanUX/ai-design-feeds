@@ -19,14 +19,18 @@ const FEEDS = [
   { name: 'The Verge – AI', url: 'https://www.theverge.com/rss/ai/index.xml' },
   { name: 'TechCrunch – AI', url: 'https://techcrunch.com/category/artificial-intelligence/feed/' },
   { name: 'Ars Technica – AI', url: 'https://feeds.arstechnica.com/arstechnica/ai' },
+  { name: 'Smashing Magazine', url: 'https://www.smashingmagazine.com/feed/' },
+  { name: 'CSS-Tricks', url: 'https://css-tricks.com/feed/' },
 ];
 
 const REFRESH_INTERVAL = 3600;
 
 function textOnly(htmlOrText) {
   if (!htmlOrText) return '';
-  const txt = htmlOrText.replace?.(/<[^>]+>/g, '') ?? htmlOrText;
-  return txt.replace(/\s+/g, ' ').trim();
+  let txt = htmlOrText.replace?.(/<[^>]+>/g, '') ?? htmlOrText;
+  txt = txt.replace(/\s+/g, ' ').trim();
+  txt = txt.replace(/Continue reading.*$/i, '').trim();
+  return txt;
 }
 
 function clampWords(s, max = 45) {
@@ -69,6 +73,8 @@ function sourceCategory(source) {
     'Superhuman Blog': 'Product-Design',
     'Linear Blog': 'Product-Design',
     'Notion Blog': 'Product-Design',
+    'Smashing Magazine': 'Engineering',
+    'CSS-Tricks': 'Engineering',
   };
   for (const [key, cat] of Object.entries(map)) {
     if (source.startsWith(key)) return cat;

@@ -20,20 +20,20 @@ const INITIAL_SIZE = 8;
 const initial = LIST.slice(0, INITIAL_SIZE);
 const remaining = LIST.slice(INITIAL_SIZE);
 
-// consolidate categories into curated topics
-const TOPICS = ['AI', 'Design', 'UX', 'Gear', 'Product-Design', 'Product-Management', 'UI', 'A2ui'];
+// consolidate noisy publisher tags into a curated set of topics
+const TOPICS = ['AI', 'Design', 'Product', 'Engineering'];
 
 function normalizeCategory(raw: string | null | undefined): string {
   if (!raw) return '';
   const lower = raw.toLowerCase().trim();
-  if (lower.includes('a2ui')) return 'A2ui';
-  if (lower.includes('product-design') || lower.includes('product design')) return 'Product-Design';
-  if (lower.includes('product-management') || lower.includes('product management') || lower === 'pm') return 'Product-Management';
-  if (lower === 'ai' || lower === 'artificial intelligence' || lower.includes('machine learning') || lower.includes('deep learning')) return 'AI';
-  if (lower.includes('design')) return 'Design';
-  if (lower === 'ux' || lower === 'user experience') return 'UX';
-  if (lower.includes('gear')) return 'Gear';
-  if (lower === 'ui' || lower === 'user interface') return 'UI';
+  // Engineering — dev/code/platform content
+  if (/\b(engineer|engineering|developer|dev|sdk|api|code|coding|programming|infra|infrastructure|backend|front[- ]?end|devops|open[- ]?source|software|css|html|javascript|typescript|react|svelte|browser|framework|web ?dev)\b/.test(lower)) return 'Engineering';
+  // Product — absorbs Product-Design, Product-Management, PM
+  if (lower.includes('product') || lower.includes('management') || lower === 'pm' || lower.includes('roadmap') || lower.includes('strategy')) return 'Product';
+  // Design — absorbs UX and UI
+  if (lower.includes('design') || lower === 'ux' || lower.includes('user experience') || lower === 'ui' || lower.includes('user interface') || lower.includes('usability') || lower.includes('typography') || lower.includes('accessibility')) return 'Design';
+  // AI — absorbs general ML/tech tags plus noise like Gear, A2ui
+  if (lower === 'ai' || lower.includes('artificial intelligence') || lower.includes('machine learning') || lower.includes('deep learning') || lower.includes('llm') || lower.includes('model') || lower.includes('a2ui') || lower.includes('gear')) return 'AI';
   return '';
 }
 

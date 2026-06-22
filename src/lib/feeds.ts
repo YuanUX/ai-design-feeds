@@ -43,6 +43,8 @@ const FEEDS = [
   { name: 'Superhuman Blog', url: 'https://blog.superhuman.com/rss/' },
   { name: 'Linear Blog', url: 'https://linear.app/blog/feed.xml' },
   { name: 'Notion Blog', url: 'https://www.notion.so/blog/rss.xml' },
+  { name: 'Smashing Magazine', url: 'https://www.smashingmagazine.com/feed/' },
+  { name: 'CSS-Tricks', url: 'https://css-tricks.com/feed/' },
 ];
 
 export async function fetchEntries(): Promise<Entry[]> {
@@ -108,8 +110,10 @@ async function fetchFromCache(): Promise<Entry[] | null> {
 
 function textOnly(htmlOrText: string | undefined): string {
   if (!htmlOrText) return '';
-  const txt = htmlOrText.replace?.(/<[^>]+>/g, '') ?? htmlOrText;
-  return txt.replace(/\s+/g, ' ').trim();
+  let txt = htmlOrText.replace?.(/<[^>]+>/g, '') ?? htmlOrText;
+  txt = txt.replace(/\s+/g, ' ').trim();
+  txt = txt.replace(/Continue reading.*$/i, '').trim();
+  return txt;
 }
 
 function clampWords(s: string, max = 45): string {
@@ -168,6 +172,8 @@ function sourceCategory(source: string): string | null {
     'Superhuman Blog': 'Product-Design',
     'Linear Blog': 'Product-Design',
     'Notion Blog': 'Product-Design',
+    'Smashing Magazine': 'Engineering',
+    'CSS-Tricks': 'Engineering',
   };
   for (const [key, cat] of Object.entries(map)) {
     if (source.startsWith(key)) return cat;
