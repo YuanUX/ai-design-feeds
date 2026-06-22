@@ -89,18 +89,22 @@ export default {
         to: email,
         from: { email: "newsletter@" + domain, name: "AI Design Feeds" },
         subject: "Welcome to AI Design Feeds!",
-        html: `<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px">
-  <h1 style="font-size:22px;margin:0 0 8px">You're subscribed!</h1>
-  <p style="color:#555;line-height:1.6;margin:0 0 24px">
+        html: `<div style="background:#ffffff;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Inter,'Helvetica Neue',Arial,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px">
+  <h1 style="font-size:22px;margin:0 0 8px;color:#030213;font-weight:500">You're subscribed!</h1>
+  <p style="color:#717182;line-height:1.6;margin:0 0 24px;font-size:15px">
     Thanks for joining AI Design Feeds. Every week we curate the best articles at the intersection of AI and design — delivered straight to your inbox.
   </p>
-  <p style="color:#555;line-height:1.6;margin:0 0 24px">
-    In the meantime, check out the latest stories at <a href="https://${domain}" style="color:#0066cc">${domain}</a>.
-  </p>
-  <hr style="border:none;border-top:1px solid #eee;margin:24px 0" />
-  <p style="color:#aaa;font-size:12px;margin:0">
+  <table cellpadding="0" cellspacing="0" style="border-radius:10px;border:1px solid rgba(0,0,0,0.08);background:#ffffff;width:100%">
+    <tr><td style="padding:20px">
+      <p style="color:#717182;line-height:1.6;margin:0;font-size:15px">
+        In the meantime, check out the latest stories at <a href="https://${domain}" style="color:#030213;font-weight:500">${domain}</a>.
+      </p>
+    </td></tr>
+  </table>
+  <hr style="border:none;border-top:1px solid rgba(0,0,0,0.08);margin:24px 0" />
+  <p style="color:#717182;font-size:12px;margin:0">
     AI Design Feeds &middot; Curating the best of AI + Design<br/>
-    <a href="https://subscribe.${domain}/?unsubscribe=${encodeURIComponent(email)}" style="color:#999;font-size:11px">Unsubscribe</a>
+    <a href="https://subscribe.${domain}/?unsubscribe=${encodeURIComponent(email)}" style="color:#030213;font-size:11px">Unsubscribe</a>
   </p>
 </div>`,
         text: "You're subscribed!\n\nThanks for joining AI Design Feeds. Every week we curate the best articles at the intersection of AI and design — delivered straight to your inbox.\n\nCheck out the latest stories at https://" + domain + "\n\nTo unsubscribe: https://subscribe." + domain + "/?unsubscribe=" + encodeURIComponent(email),

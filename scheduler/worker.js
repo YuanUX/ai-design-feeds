@@ -31,31 +31,33 @@ function buildDigestHTML(items) {
         : '';
       return `
     <tr>
-      <td style="padding:20px 0;border-bottom:1px solid #eee">
-        <h3 style="margin:0 0 6px;font-size:16px;line-height:1.3">
-          <a href="${a.link}" style="color:#0066cc;text-decoration:none">${a.title}</a>
+      <td style="padding:20px 0;border-bottom:1px solid rgba(0,0,0,0.08)">
+        <h3 style="margin:0 0 6px;font-size:15px;line-height:1.35;font-weight:500">
+          <a href="${a.link}" style="color:#030213;text-decoration:none">${a.title}</a>
         </h3>
-        ${desc ? '<p style="margin:0;color:#666;font-size:13px;line-height:1.4">' + desc + '...</p>' : ''}
-        <p style="margin:4px 0 0;color:#999;font-size:11px">${a.creator ? a.creator + ' · ' : ''}${formatDate(a.pubDate)}</p>
+        ${desc ? '<p style="margin:0;color:#717182;font-size:13px;line-height:1.5">' + desc + '...</p>' : ''}
+        <p style="margin:6px 0 0;color:#717182;font-size:11px">${a.creator ? a.creator + ' · ' : ''}${formatDate(a.pubDate)}</p>
       </td>
     </tr>`;
     }).join('');
 
   return `<!DOCTYPE html>
-<html><body style="margin:0;padding:0;background:#f5f5f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif">
+<html><body style="margin:0;padding:0;background:#ffffff;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Inter,'Helvetica Neue',Arial,sans-serif">
 <table align="center" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;margin:0 auto">
-  <tr><td style="padding:32px 24px 16px">
-    <h1 style="font-size:22px;margin:0;color:#111">AI Design Feeds</h1>
-    <p style="color:#666;margin:4px 0 0;font-size:13px">Your daily dose of AI + Design</p>
+  <tr><td style="padding:32px 24px 8px">
+    <h1 style="font-size:22px;margin:0;color:#030213;font-weight:500">AI Design Feeds</h1>
+    <p style="color:#717182;margin:4px 0 0;font-size:13px">Curating the best of AI + Design</p>
   </td></tr>
-  <tr><td style="background:#fff;border-radius:8px;padding:24px;margin:0 24px">
-    <table cellpadding="0" cellspacing="0" style="width:100%">
-      ${articles}
+  <tr><td style="padding:16px 24px">
+    <table cellpadding="0" cellspacing="0" style="width:100%;border-radius:10px;border:1px solid rgba(0,0,0,0.08);background:#ffffff">
+      <tr><td style="padding:0 20px">
+        ${articles}
+      </td></tr>
     </table>
   </td></tr>
-  <tr><td style="padding:20px 24px 32px;text-align:center;color:#aaa;font-size:11px;line-height:1.5">
-    <a href="${SITE_URL}" style="color:#999">${SITE_URL}</a><br/>
-    <a href="${SUBSCRIBE_DOMAIN}/?unsubscribe={{EMAIL}}" style="color:#999">Unsubscribe</a>
+  <tr><td style="padding:0 24px 32px;text-align:center;color:#717182;font-size:11px;line-height:1.5">
+    <a href="${SITE_URL}" style="color:#030213">${SITE_URL}</a><br/>
+    <a href="${SUBSCRIBE_DOMAIN}/?unsubscribe={{EMAIL}}" style="color:#030213;font-size:11px">Unsubscribe</a>
   </td></tr>
 </table></body></html>`;
 }
@@ -64,7 +66,7 @@ function buildDigestText(items) {
   const articles = items.slice(0, MAX_ARTICLES)
     .map((a, i) => `${i + 1}. ${a.title}\n   ${a.link}`)
     .join('\n\n');
-  return `AI Design Feeds — Your daily dose of AI + Design\n\n${articles}\n\n${SITE_URL}\n\nTo unsubscribe: ${SUBSCRIBE_DOMAIN}/?unsubscribe={{EMAIL}}`;
+  return `AI Design Feeds — Curating the best of AI + Design\n\n${articles}\n\n${SITE_URL}\n\nTo unsubscribe: ${SUBSCRIBE_DOMAIN}/?unsubscribe={{EMAIL}}`;
 }
 
 function formatDate(pubDate) {
