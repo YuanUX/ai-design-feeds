@@ -38,6 +38,11 @@ const FEEDS = [
   { name: 'The Verge – AI', url: 'https://www.theverge.com/rss/ai/index.xml' },
   { name: 'TechCrunch – AI', url: 'https://techcrunch.com/category/artificial-intelligence/feed/' },
   { name: 'Ars Technica – AI', url: 'https://feeds.arstechnica.com/arstechnica/ai' },
+  { name: 'Designer News', url: 'https://www.designernews.co/stories.rss' },
+  { name: 'Stability AI Blog', url: 'https://stability.ai/blog/rss.xml' },
+  { name: 'Superhuman Blog', url: 'https://blog.superhuman.com/rss/' },
+  { name: 'Linear Blog', url: 'https://linear.app/blog/feed.xml' },
+  { name: 'Notion Blog', url: 'https://www.notion.so/blog/rss.xml' },
 ];
 
 export async function fetchEntries(): Promise<Entry[]> {
@@ -158,6 +163,11 @@ function sourceCategory(source: string): string | null {
     'The Verge': 'AI',
     'TechCrunch': 'AI',
     'Ars Technica': 'AI',
+    'Designer News': 'Design',
+    'Stability AI Blog': 'AI',
+    'Superhuman Blog': 'Product-Design',
+    'Linear Blog': 'Product-Design',
+    'Notion Blog': 'Product-Design',
   };
   for (const [key, cat] of Object.entries(map)) {
     if (source.startsWith(key)) return cat;

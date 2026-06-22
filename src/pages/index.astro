@@ -27,12 +27,12 @@ function normalizeCategory(raw: string | null | undefined): string {
   if (!raw) return '';
   const lower = raw.toLowerCase().trim();
   if (lower.includes('a2ui')) return 'A2ui';
+  if (lower.includes('product-design') || lower.includes('product design')) return 'Product-Design';
+  if (lower.includes('product-management') || lower.includes('product management') || lower === 'pm') return 'Product-Management';
   if (lower === 'ai' || lower === 'artificial intelligence' || lower.includes('machine learning') || lower.includes('deep learning')) return 'AI';
   if (lower.includes('design')) return 'Design';
   if (lower === 'ux' || lower === 'user experience') return 'UX';
   if (lower.includes('gear')) return 'Gear';
-  if (lower.includes('product-design') || lower.includes('product design')) return 'Product-Design';
-  if (lower.includes('product-management') || lower.includes('product management') || lower === 'pm') return 'Product-Management';
   if (lower === 'ui' || lower === 'user interface') return 'UI';
   return '';
 }
@@ -356,7 +356,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
           }
 
           document.addEventListener('DOMContentLoaded', function() {
-            renderList(all, 1, INIT);
+            renderList(all, 0, INIT);
             setBtnLabel(all);
             renderRecos();
             if (btn) btn.addEventListener('click', renderMore);
