@@ -2,8 +2,9 @@ name = "aidesignfeeds-scheduler"
 main = "worker.js"
 compatibility_date = "2024-09-25"
 
+# 13:00 UTC = 8:00 AM EST (9:00 AM EDT) — USA morning digest
 [triggers]
-crons = ["55 7 * * *"]
+crons = ["0 13 * * *"]
 
 [vars]
 DEPLOY_HOOK_URL = "https://api.cloudflare.com/client/v4/pages/webhooks/deploy_hooks/04db4e6d-5a74-4573-bb16-e01e42c58f72"
