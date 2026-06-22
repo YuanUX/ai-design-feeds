@@ -333,70 +333,16 @@ const jsonData = JSON.stringify(LIST.map(e => ({
         <!-- List -->
         <div class="lg:col-span-2">
           <h3 class="text-2xl font-semibold mb-6">Latest Stories</h3>
-        <ul id="feed-list" class="space-y-6">
-          {initial.map((e) => (
-            <li data-article class="grid grid-cols-1 sm:grid-cols-[240px_1fr] gap-4 border-b border-border pb-6">
-              <a
-                href={e.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="block rounded-lg overflow-hidden border border-border bg-card"
-              >
-                {e.image ? (
-                  <img
-                    class="w-full h-full object-cover object-center"
-                    src={e.image}
-                    alt=""
-                    loading="lazy"
-                    decoding="async"
-                    referrerpolicy="no-referrer"
-                  />
-                ) : (
-                  <div class="w-full h-[140px] bg-muted" />
-                )}
-              </a>
-
-              <div>
-                {e.category && (
-                  <span class="inline-flex items-center rounded-md border border-border px-2 py-1 text-xs uppercase tracking-wide bg-accent text-accent-foreground">
-                    {e.category}
-                  </span>
-                )}
-                <h4 class="mt-2 text-xl font-semibold leading-snug">
-                  <a class="hover:underline" href={e.link} target="_blank" rel="noopener noreferrer">
-                    {e.title}
-                  </a>
-                </h4>
-                {e.summary && <p class="mt-2 text-muted-foreground">{e.summary}</p>}
-                <div class="mt-3 flex items-center gap-3 text-sm text-muted-foreground">
-                  <span class="inline-flex items-center rounded-full border border-border px-2 py-0.5">{e.source}</span>
-                  <time datetime={e.date.toISOString()}>{fmtDate(e.date)}</time>
-                  {e.minutes && <span aria-hidden>•</span>}
-                  {e.minutes && <span>{e.minutes} min read</span>}
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <ul id="feed-list" class="space-y-6"></ul>
 
         <div class="text-center mt-8">
-          {remaining.length ? (
-            <button
-              id="load-more"
-              class="inline-flex items-center rounded-full bg-primary text-primary-foreground px-5 py-2.5 font-semibold shadow-sm"
-              aria-live="polite"
-            >
-              Load {Math.min(10, remaining.length)} more ↓
-            </button>
-          ) : (
-            <button
-              id="load-more"
-              class="inline-flex items-center rounded-full bg-primary text-primary-foreground px-5 py-2.5 font-semibold shadow-sm"
-              disabled
-            >
-              No more articles
-            </button>
-          )}
+          <button
+            id="load-more"
+            class="inline-flex items-center rounded-full bg-primary text-primary-foreground px-5 py-2.5 font-semibold shadow-sm"
+            aria-live="polite"
+          >
+            Loading...
+          </button>
         </div>
 
           
@@ -415,25 +361,27 @@ const jsonData = JSON.stringify(LIST.map(e => ({
             </form>
           </div>
 
-          <!-- Trending (top 2 by recency) -->
-          <div class="rounded-xl border border-border bg-card p-6 shadow">
-            <h5 class="text-lg font-semibold">Trending Now</h5>
-            <ol class="mt-4 space-y-3">
-              {entries.slice(0, 2).map((e, i) => (
-                <li data-article class="flex items-start gap-3">
-                  <span class="mt-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-secondary-foreground text-sm font-semibold">{i+1}</span>
-                  <div class="min-w-0">
-                    <a href={e.link} target="_blank" rel="noopener noreferrer" class="hover:underline font-medium">{e.title}</a>
-                    {e.minutes && <div class="text-xs text-muted-foreground mt-0.5">{e.minutes} min read</div>}
-                  </div>
-                </li>
-              ))}
+          <!-- Recommendations (based on clicks) -->
+          <div id="reco-card" class="rounded-xl border border-border bg-card p-6 shadow">
+            <h5 class="text-lg font-semibold">Recommended</h5>
+            <ol id="reco-list" class="mt-4 space-y-3">
+              <li class="text-sm text-muted-foreground">Click articles to see recommendations</li>
             </ol>
           </div>
         </aside>
       </section>
 
       <script set:html={`window.__articles = ${jsonData};`}></script>
+
+      <style>
+        @keyframes fadeSlide {
+          from { opacity: 0; transform: translateY(8px); }
+          to   { opacity: 1; transform: translateY(0); }
+        }
+        #feed-list > [data-article] {
+          animation: fadeSlide 0.3s ease-out both;
+        }
+      </style>
 
       <script>
         (function() {
@@ -445,6 +393,41 @@ const jsonData = JSON.stringify(LIST.map(e => ({
           var INIT = 8;
           var active = '';
           var busy = false;
+
+          // click tracking & recommendations
+          var clicks = (function() {
+            try { return JSON.parse(localStorage.getItem('clicks') || '{}'); } catch(e) { return {}; }
+          })();
+          var recoList = document.getElementById('reco-list');
+
+          function saveClicks() {
+            try { localStorage.setItem('clicks', JSON.stringify(clicks)); } catch(e) {}
+          }
+
+          function trackClick(link) {
+            clicks[link] = (clicks[link] || 0) + 1;
+            saveClicks();
+            renderRecos();
+          }
+
+          function renderRecos() {
+            if (!recoList) return;
+            var scored = all.filter(function(a) { return clicks[a.link]; })
+              .sort(function(a, b) { return (clicks[b.link] || 0) - (clicks[a.link] || 0); })
+              .slice(0, 5);
+            if (!scored.length) scored = all.slice(0, 5);
+            var html = '';
+            for (var i = 0; i < scored.length; i++) {
+              var a = scored[i];
+              var minutes = a.minutes ? '<div class="text-xs text-muted-foreground mt-0.5">' + a.minutes + ' min read</div>' : '';
+              html += '<li class="flex items-start gap-3">'
+                + '<span class="mt-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-secondary text-secondary-foreground text-sm font-semibold shrink-0">' + (i + 1) + '</span>'
+                + '<div class="min-w-0">'
+                + '<a href="' + a.link.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer" class="hover:underline font-medium reco-link">' + a.title + '</a>'
+                + minutes + '</div></li>';
+            }
+            recoList.innerHTML = html;
+          }
 
           function getSource() {
             if (!active) return all;
@@ -539,13 +522,20 @@ const jsonData = JSON.stringify(LIST.map(e => ({
           }
 
           document.addEventListener('DOMContentLoaded', function() {
+            renderList(all, 0, INIT);
             setBtnLabel(all);
+            renderRecos();
             if (btn) btn.addEventListener('click', renderMore);
             if (nav) nav.addEventListener('click', function(e) {
               var link = e.target.closest('[data-topic]');
               if (!link) return;
               e.preventDefault();
               applyFilter(link.getAttribute('data-topic') || '');
+            });
+            document.addEventListener('click', function(e) {
+              var a = e.target.closest('a[href^="http"]');
+              if (!a || a.closest('[data-topic]')) return;
+              trackClick(a.href);
             });
           });
         })();
