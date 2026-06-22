@@ -289,8 +289,8 @@ const jsonData = JSON.stringify(LIST.map(e => ({
       </nav>
 
       <!-- Hero / Editor's Pick -->
-      {HERO && (
-        <section class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+      <section id="hero-section" class="mt-8 grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+        {HERO ? <>
           <div class="rounded-xl overflow-hidden border border-border bg-card">
             <a href={HERO.link} target="_blank" rel="noopener noreferrer" aria-label={`Open: ${HERO.title}`}>
               {HERO.image ? (
@@ -302,9 +302,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
           </div>
           <div class="p-2">
             {HERO.category && (
-              <span class="inline-flex items-center rounded-md border border-border px-2 py-1 text-xs uppercase tracking-wide bg-secondary text-secondary-foreground">{
-                HERO.category
-              }</span>
+              <span class="inline-flex items-center rounded-md border border-border px-2 py-1 text-xs uppercase tracking-wide bg-secondary text-secondary-foreground">{HERO.category}</span>
             )}
             <h2 class="mt-3 text-3xl font-semibold leading-tight">
               <a class="hover:underline" href={HERO.link} target="_blank" rel="noopener noreferrer">{HERO.title}</a>
@@ -322,8 +320,8 @@ const jsonData = JSON.stringify(LIST.map(e => ({
               </a>
             </div>
           </div>
-        </section>
-      )}
+        </> : <div class="rounded-xl overflow-hidden border border-border bg-card p-8 text-center text-muted-foreground col-span-2">No articles</div>}
+      </section>
 
       <!-- Divider -->
       <hr class="my-10 border-border" />
@@ -488,6 +486,31 @@ const jsonData = JSON.stringify(LIST.map(e => ({
             list.appendChild(tpl.content);
           }
 
+          var heroSection = document.getElementById('hero-section');
+
+          function heroHTML(e) {
+            if (!e) return '';
+            var img = e.image
+              ? '<img src="' + e.image.replace(/"/g, '&quot;') + '" alt="" class="w-full aspect-[16/10] object-cover" loading="eager" decoding="async" referrerpolicy="no-referrer">'
+              : '<div class="w-full aspect-[16/10] bg-muted"></div>';
+            var imgCol = '<div class="rounded-xl overflow-hidden border border-border bg-card"><a href="' + e.link.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer" aria-label="Open: ' + e.title.replace(/"/g, '&quot;') + '">' + img + '</a></div>';
+            var cat = e.category ? '<span class="inline-flex items-center rounded-md border border-border px-2 py-1 text-xs uppercase tracking-wide bg-secondary text-secondary-foreground">' + e.category.replace(/</g, '&lt;') + '</span>' : '';
+            var summary = e.summary ? '<p class="mt-3 text-muted-foreground">' + e.summary.replace(/</g, '&lt;') + '</p>' : '';
+            var date = new Date(e.date).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+            var mins = e.minutes ? '<span aria-hidden>\u2022</span><span>' + e.minutes + ' min read</span>' : '';
+            return imgCol
+              + '<div class="p-2">' + cat
+              + '<h2 class="mt-3 text-3xl font-semibold leading-tight"><a class="hover:underline" href="' + e.link.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer">' + e.title + '</a></h2>'
+              + summary
+              + '<div class="mt-3 flex items-center gap-3 text-sm text-muted-foreground">'
+              + '<span class="inline-flex items-center rounded-full border border-border px-2 py-0.5">' + e.source.replace(/</g, '&lt;') + '</span>'
+              + '<time datetime="' + e.date + '">' + date + '</time>'
+              + mins + '</div>'
+              + '<div class="mt-5 flex items-center gap-3">'
+              + '<a href="' + e.link.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer" class="hero-read-btn inline-flex items-center rounded-full bg-primary text-primary-foreground px-4 py-2 font-semibold shadow-sm">Continue Reading</a>'
+              + '</div></div>';
+          }
+
           function applyFilter(topic) {
             if (busy) return;
             active = topic;
@@ -504,6 +527,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
                 link.style.fontWeight = '';
               }
             }
+            if (heroSection) heroSection.innerHTML = heroHTML(source[0]);
           }
 
           function renderMore() {
