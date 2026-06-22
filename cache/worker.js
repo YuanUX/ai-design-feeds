@@ -42,6 +42,11 @@ function estimateMinutes(text) {
   return Math.max(1, Math.round(words / 220)) || 1;
 }
 
+function validImage(url) {
+  if (!url || typeof url !== 'string') return false;
+  return url.startsWith('http://') || url.startsWith('https://');
+}
+
 async function parseRssFeed(url, source) {
   try {
     const res = await fetch(url, {
@@ -143,6 +148,8 @@ async function refreshArticles(env) {
     ogFetched++;
     return { ...e, image: og || e.image };
   }));
+
+  entries = entries.filter(e => validImage(e.image));
 
   await env.ARTICLES.put('articles', JSON.stringify(entries), { expirationTtl: 86400 });
   await env.ARTICLES.put('last_refresh', JSON.stringify(Date.now()), { expirationTtl: 86400 });

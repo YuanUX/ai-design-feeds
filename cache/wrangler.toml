@@ -4,7 +4,7 @@ compatibility_date = "2024-09-25"
 
 [[kv_namespaces]]
 binding = "ARTICLES"
-id = ""
+id = "3a0a9ebdcb944c4cbec79d0c6e4d3e6b"
 preview_id = ""
 
 [triggers]

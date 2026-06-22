@@ -1,63 +1,85 @@
 <!DOCTYPE html>
-<html><body style="margin:0;padding:0;background:#ffffff;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Inter,'Helvetica Neue',Arial,sans-serif">
-<table align="center" cellpadding="0" cellspacing="0" style="max-width:560px;width:100%;margin:0 auto">
-  <tr><td style="padding:32px 24px 8px">
-    <h1 style="font-size:22px;margin:0;color:#030213;font-weight:500">AI Design Feeds</h1>
-    <p style="color:#717182;margin:4px 0 0;font-size:13px">Curating the best of AI + Design</p>
-  </td></tr>
-  <tr><td style="padding:16px 24px">
-    <table cellpadding="0" cellspacing="0" style="width:100%;border-radius:10px;border:1px solid rgba(0,0,0,0.08);background:#ffffff">
-      <tr><td style="padding:0 20px">
-        <tr>
-          <td style="width:100px;padding:20px 16px 20px 0;vertical-align:top">
-            <img src="https://cdn-images-1.medium.com/max/2100/1*f8eb2lWrLpYKa8eai0vglg.png" alt="" style="width:100px;height:68px;border-radius:6px;object-fit:cover;background:#e9ebef;display:block">
-          </td>
-          <td style="padding:20px 0;border-bottom:1px solid rgba(0,0,0,0.08)">
-            <h3 style="margin:0 0 6px;font-size:15px;line-height:1.35;font-weight:500">
-              <a href="#" style="color:#030213;text-decoration:none">Why the best part of the flow isn't the end</a>
-            </h3>
-            <p style="margin:0;color:#717182;font-size:13px;line-height:1.5">South Korea's "dopamine sites" let you order food that never arrives. Strip out the transaction and what's left still works...</p>
-            <p style="margin:6px 0 0;color:#717182;font-size:11px">UX Collective · Jun 21, 2026</p>
-          </td>
-        </tr>
-        <tr>
-          <td style="padding:20px 0;border-bottom:1px solid rgba(0,0,0,0.08)">
-            <h3 style="margin:0 0 6px;font-size:15px;line-height:1.35;font-weight:500">
-              <a href="#" style="color:#030213;text-decoration:none">Designing for AI agents — a new UX paradigm</a>
-            </h3>
-            <p style="margin:0;color:#717182;font-size:13px;line-height:1.5">As AI agents become more autonomous, designers need to rethink interactions from command-based to intent-based interfaces...</p>
-            <p style="margin:6px 0 0;color:#717182;font-size:11px">UX Collective · Jun 20, 2026</p>
-          </td>
-        </tr>
-        <tr>
-          <td style="width:100px;padding:20px 16px 20px 0;vertical-align:top">
-            <img src="https://i.ytimg.com/vi/ABC123/default.jpg" alt="" style="width:100px;height:68px;border-radius:6px;object-fit:cover;background:#e9ebef;display:block">
-          </td>
-          <td style="padding:20px 0;border-bottom:1px solid rgba(0,0,0,0.08)">
-            <h3 style="margin:0 0 6px;font-size:15px;line-height:1.35;font-weight:500">
-              <a href="#" style="color:#030213;text-decoration:none">The state of open-source LLMs in 2026</a>
-            </h3>
-            <p style="margin:0;color:#717182;font-size:13px;line-height:1.5">A comprehensive overview of the open-source LLM landscape, comparing performance, cost, and accessibility...</p>
-            <p style="margin:6px 0 0;color:#717182;font-size:11px">Hugging Face Blog · Jun 18, 2026</p>
-          </td>
-        </tr>
-        <tr>
-          <td style="width:100px;padding:20px 16px 20px 0;vertical-align:top">
-            <img src="https://i.ytimg.com/vi/DEF456/default.jpg" alt="" style="width:100px;height:68px;border-radius:6px;object-fit:cover;background:#e9ebef;display:block">
-          </td>
-          <td style="padding:20px 0">
-            <h3 style="margin:0 0 6px;font-size:15px;line-height:1.35;font-weight:500">
-              <a href="#" style="color:#030213;text-decoration:none">DeepLearning.AI: The future of fine-tuning</a>
-            </h3>
-            <p style="margin:0;color:#717182;font-size:13px;line-height:1.5">New techniques in parameter-efficient fine-tuning are making it possible to adapt large models with minimal compute...</p>
-            <p style="margin:6px 0 0;color:#717182;font-size:11px">DeepLearning.AI · Jun 17, 2026</p>
-          </td>
-        </tr>
-      </td></tr>
+<html><head>
+<style>
+  @media only screen and (max-width:480px){
+    .img-cell{display:block!important;width:100%!important;padding:0 0 8px 0!important}
+    .img-cell img{width:100%!important;height:auto!important}
+    .content-cell{display:block!important;width:100%!important;padding:0!important}
+  }
+</style></head>
+<body style="margin:0;padding:0;background:#ffffff;font-family:ui-sans-serif,system-ui,-apple-system,'Segoe UI',Roboto,Inter,'Helvetica Neue',Arial,sans-serif">
+<table align="center" cellpadding="0" cellspacing="0" style="max-width:670px;width:100%;margin:0 auto">
+
+  <!-- Top rail -->
+  <tr><td style="background:#030213;color:#ffffff;padding:8px 24px;font-size:12px">
+    <table cellpadding="0" cellspacing="0" style="width:100%">
+      <tr>
+        <td style="color:#ffffff;opacity:0.9">Sunday, June 21, 2026</td>
+        <td style="color:#ffffff;opacity:0.9;text-align:right">Vol. 1, Issue 173</td>
+      </tr>
     </table>
   </td></tr>
-  <tr><td style="padding:0 24px 32px;text-align:center;color:#717182;font-size:11px;line-height:1.5">
+
+  <!-- Masthead -->
+  <tr><td style="padding:32px 24px 8px;text-align:center">
+    <h1 style="font-size:24px;margin:0;color:#030213;font-weight:600;letter-spacing:-0.3px">AI Design Feeds</h1>
+    <p style="color:#717182;margin:6px 0 0;font-size:11px;text-transform:uppercase;letter-spacing:0.2em">Design &#215; Technology &#215; Innovation</p>
+  </td></tr>
+
+  <!-- Articles -->
+  <tr><td style="padding:8px 24px">
+    <table cellpadding="0" cellspacing="0" style="width:100%">
+
+      <!-- Article 1 -->
+      <tr>
+        <td style="padding:0 0 24px 0;border-bottom:1px solid rgba(0,0,0,0.08)">
+          <table cellpadding="0" cellspacing="0" style="width:100%">
+            <tr>
+              <td class="img-cell" style="width:240px;padding:0 16px 0 0;vertical-align:top">
+                <img src="https://cdn-images-1.medium.com/max/2100/1*f8eb2lWrLpYKa8eai0vglg.png" alt="" width="240" height="135" style="width:240px;height:135px;border-radius:8px;border:1px solid rgba(0,0,0,0.08);background:#ececf0;display:block">
+              </td>
+              <td class="content-cell" style="vertical-align:top">
+                <span style="display:inline-flex;align-items:center;padding:2px 8px;border:1px solid rgba(0,0,0,0.1);border-radius:6px;background:#e9ebef;color:#030213;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;font-weight:500">design</span>
+                <h4 style="margin:8px 0 0;font-size:18px;line-height:1.4;font-weight:600"><a href="#" style="color:#030213;text-decoration:none">Why the best part of the flow isn't the end</a></h4>
+                <div style="margin-top:10px;display:flex;align-items:center;gap:10px;font-size:13px;color:#717182;flex-wrap:wrap">
+                  <span style="display:inline-flex;align-items:center;padding:2px 10px;border:1px solid rgba(0,0,0,0.1);border-radius:999px;background:#ffffff">UX Collective</span>
+                  <time style="color:#717182">Jun<!-- --> 21,<!-- --> 2026</time>
+                  <span aria-hidden="true">&#8226;</span><span>7 min read</span>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+      <!-- Article 2 -->
+      <tr>
+        <td style="padding:0 0 24px 0;border-bottom:1px solid rgba(0,0,0,0.08)">
+          <table cellpadding="0" cellspacing="0" style="width:100%">
+            <tr>
+              <td class="img-cell" style="width:240px;padding:0 16px 0 0;vertical-align:top">
+                <img src="https://cdn-images-1.medium.com/max/2100/1*abcdef123456.png" alt="" width="240" height="135" style="width:240px;height:135px;border-radius:8px;border:1px solid rgba(0,0,0,0.08);background:#ececf0;display:block">
+              </td>
+              <td class="content-cell" style="vertical-align:top">
+                <span style="display:inline-flex;align-items:center;padding:2px 8px;border:1px solid rgba(0,0,0,0.1);border-radius:6px;background:#e9ebef;color:#030213;font-size:11px;text-transform:uppercase;letter-spacing:0.5px;font-weight:500">AI</span>
+                <h4 style="margin:8px 0 0;font-size:18px;line-height:1.4;font-weight:600"><a href="#" style="color:#030213;text-decoration:none">Google Gemini 3 — the next generation of multimodal AI</a></h4>
+                <div style="margin-top:10px;display:flex;align-items:center;gap:10px;font-size:13px;color:#717182;flex-wrap:wrap">
+                  <span style="display:inline-flex;align-items:center;padding:2px 10px;border:1px solid rgba(0,0,0,0.1);border-radius:999px;background:#ffffff">Google Research</span>
+                  <time style="color:#717182">Jun<!-- --> 21,<!-- --> 2026</time>
+                </div>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+
+    </table>
+  </td></tr>
+
+  <!-- Footer -->
+  <tr><td style="padding:24px;text-align:center;color:#717182;font-size:11px;line-height:1.5;border-top:1px solid rgba(0,0,0,0.08)">
     <a href="https://aidesignfeeds.com" style="color:#030213">aidesignfeeds.com</a><br/>
     <a href="#" style="color:#030213;font-size:11px">Unsubscribe</a>
   </td></tr>
+
 </table></body></html>

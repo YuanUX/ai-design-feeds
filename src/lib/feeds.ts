@@ -42,7 +42,7 @@ const FEEDS = [
 
 export async function fetchEntries(): Promise<Entry[]> {
   const cached = await fetchFromCache();
-  if (cached) return cached;
+  if (cached) return cached.filter(e => validImage(e.image));
 
   const { default: Parser } = await import('rss-parser');
   const parser = new Parser({
@@ -81,7 +81,12 @@ export async function fetchEntries(): Promise<Entry[]> {
     } catch {}
   }));
 
-  return all.slice(0, 100);
+  return all.filter(e => validImage(e.image)).slice(0, 100);
+}
+
+function validImage(url: string | null | undefined): boolean {
+  if (!url || typeof url !== 'string') return false;
+  return url.startsWith('http://') || url.startsWith('https://');
 }
 
 async function fetchFromCache(): Promise<Entry[] | null> {
