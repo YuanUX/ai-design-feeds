@@ -8,6 +8,3 @@ name = "EMAIL"
 [[kv_namespaces]]
 binding = "KV"
 id = "d6ff1f328dd54c2db72e14d3227207bd"
-
-routes = [{ pattern = "subscribe.aidesignfeeds.com", custom_domain = true }]
-workers_dev = false
