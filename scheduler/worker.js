@@ -1,27 +1,9 @@
 const SITE_URL = 'https://aidesignfeeds.com';
-const FEED_URL = SITE_URL + '/rss.xml';
+const ARTICLES_URL = SITE_URL + '/articles.json';
 const FROM_NAME = 'AI Design Feeds';
 const FROM_EMAIL = 'newsletter@aidesignfeeds.com';
 const SUBSCRIBE_DOMAIN = 'https://aidesignfeeds-subscribe.yuanyuan-hu.workers.dev';
 const MAX_ARTICLES = 10;
-
-function parseRSS(xml) {
-  const items = [];
-  const itemRegex = /<item>([\s\S]*?)<\/item>/gi;
-  let match;
-  while ((match = itemRegex.exec(xml)) !== null) {
-    const block = match[1];
-    const title = (block.match(/<title>([^<]*)<\/title>/) || [])[1] || '';
-    const link = (block.match(/<link>([^<]*)<\/link>/) || [])[1] || '';
-    const desc = (block.match(/<description>([^<]*)<\/description>/) || [])[1] || '';
-    const pubDate = (block.match(/<pubDate>([^<]*)<\/pubDate>/) || [])[1] || '';
-    const creator = (block.match(/<dc:creator>([^<]*)<\/dc:creator>/) || [])[1] || '';
-    if (title && link) {
-      items.push({ title, link, description: desc, pubDate, creator });
-    }
-  }
-  return items;
-}
 
 function buildDigestHTML(items) {
   const articles = items.slice(0, MAX_ARTICLES)
@@ -29,16 +11,16 @@ function buildDigestHTML(items) {
       const desc = a.description
         ? a.description.replace(/<[^>]+>/g, '').slice(0, 200)
         : '';
-      return `
-    <tr>
-      <td style="padding:20px 0;border-bottom:1px solid rgba(0,0,0,0.08)">
-        <h3 style="margin:0 0 6px;font-size:15px;line-height:1.35;font-weight:500">
-          <a href="${a.link}" style="color:#030213;text-decoration:none">${a.title}</a>
-        </h3>
-        ${desc ? '<p style="margin:0;color:#717182;font-size:13px;line-height:1.5">' + desc + '...</p>' : ''}
-        <p style="margin:6px 0 0;color:#717182;font-size:11px">${a.creator ? a.creator + ' · ' : ''}${formatDate(a.pubDate)}</p>
-      </td>
-    </tr>`;
+      const imgCell = a.image
+        ? '<td style="width:100px;padding:20px 16px 20px 0;vertical-align:top"><img src="' + a.image.replace(/"/g, '&quot;') + '" alt="" style="width:100px;height:68px;border-radius:6px;object-fit:cover;background:#e9ebef;display:block"></td>'
+        : '';
+      const contentCell = '<td style="padding:20px 0;border-bottom:1px solid rgba(0,0,0,0.08)">'
+        + '<h3 style="margin:0 0 6px;font-size:15px;line-height:1.35;font-weight:500">'
+        + '<a href="' + a.link.replace(/"/g, '&quot;') + '" style="color:#030213;text-decoration:none">' + a.title + '</a></h3>'
+        + (desc ? '<p style="margin:0;color:#717182;font-size:13px;line-height:1.5">' + desc + '...</p>' : '')
+        + '<p style="margin:6px 0 0;color:#717182;font-size:11px">' + (a.creator ? a.creator + ' · ' : '') + formatDate(a.pubDate) + '</p>'
+        + '</td>';
+      return '<tr>' + imgCell + contentCell + '</tr>';
     }).join('');
 
   return `<!DOCTYPE html>
@@ -84,71 +66,49 @@ export default {
   async scheduled(controller, env, ctx) {
     console.log("[Scheduler] Starting daily digest...");
 
-    // 1. Trigger Pages deploy
-    if (env.DEPLOY_HOOK_URL) {
-      try {
-        const res = await fetch(env.DEPLOY_HOOK_URL, { method: "POST" });
-        console.log("[Scheduler] Deploy hook:", res.status, res.ok ? 'OK' : 'FAILED');
-      } catch (err) {
-        console.error("[Scheduler] Deploy hook error:", err);
-      }
+  // 1. Fetch articles first (before deploy, so we use current content)
+  let items = [];
+  try {
+    const res = await fetch(ARTICLES_URL, {
+      headers: { 'User-Agent': 'aidesignfeeds-scheduler/1.0' },
+    });
+    if (res.ok) {
+      const data = await res.json();
+      items = (data.articles || []).map(a => ({
+        title: a.title,
+        link: a.link,
+        description: a.summary || '',
+        pubDate: a.date,
+        creator: a.source,
+        image: a.image || '',
+      }));
+      console.log(`[Scheduler] Fetched ${items.length} articles`);
+    } else {
+      console.error(`[Scheduler] Articles fetch failed: ${res.status}`);
     }
+  } catch (err) {
+    console.error("[Scheduler] Articles fetch error:", err);
+  }
 
-    // 2. Refresh KV cache (if cache worker is deployed)
-    if (env.CACHE_REFRESH_URL && env.CACHE_REFRESH_TOKEN) {
-      try {
-        const res = await fetch(`${env.CACHE_REFRESH_URL}?token=${env.CACHE_REFRESH_TOKEN}`, { method: "POST" });
-        console.log("[Scheduler] Cache refresh:", res.status);
-      } catch (err) {
-        console.error("[Scheduler] Cache refresh error:", err);
-      }
-    }
+  if (items.length === 0) {
+    console.log("[Scheduler] No articles, skipping digest");
+    return;
+  }
 
-    // Wait a moment for deploy to start, then fetch fresh RSS
-    await new Promise(r => setTimeout(r, 5000));
+  // 2. Send digest to subscribers
+  let subscribers = [];
+  try {
+    const list = await env.KV.list({ prefix: "sub:" });
+    subscribers = list.keys.map(k => k.name.replace("sub:", ""));
+    console.log(`[Scheduler] Found ${subscribers.length} subscribers`);
+  } catch (err) {
+    console.error("[Scheduler] KV list error:", err);
+    return;
+  }
 
-    // 3. Fetch and parse site RSS feed
-    let items = [];
-    try {
-      const res = await fetch(FEED_URL, {
-        headers: { 'User-Agent': 'aidesignfeeds-scheduler/1.0' },
-      });
-      if (res.ok) {
-        const xml = await res.text();
-        items = parseRSS(xml);
-        console.log(`[Scheduler] Fetched ${items.length} articles from RSS`);
-      } else {
-        console.error(`[Scheduler] RSS fetch failed: ${res.status}`);
-      }
-    } catch (err) {
-      console.error("[Scheduler] RSS fetch error:", err);
-    }
-
-    if (items.length === 0) {
-      console.log("[Scheduler] No articles, skipping digest");
-      return;
-    }
-
-    // 4. List subscribers from KV
-    let subscribers = [];
-    try {
-      const list = await env.KV.list({ prefix: "sub:" });
-      subscribers = list.keys.map(k => k.name.replace("sub:", ""));
-      console.log(`[Scheduler] Found ${subscribers.length} subscribers`);
-    } catch (err) {
-      console.error("[Scheduler] KV list error:", err);
-      return;
-    }
-
-    if (subscribers.length === 0) {
-      console.log("[Scheduler] No subscribers, skipping digest");
-      return;
-    }
-
-    // 5. Send digest to each subscriber
+  if (subscribers.length > 0) {
     const digestHTML = buildDigestHTML(items);
     const digestText = buildDigestText(items);
-
     let sent = 0;
     let failed = 0;
 
@@ -167,7 +127,27 @@ export default {
         failed++;
       }
     }
+    console.log(`[Scheduler] Digest: ${sent} sent, ${failed} failed`);
+  }
 
-    console.log(`[Scheduler] Digest complete: ${sent} sent, ${failed} failed`);
+  // 3. Trigger Pages deploy (for next day's content)
+  if (env.DEPLOY_HOOK_URL) {
+    try {
+      const res = await fetch(env.DEPLOY_HOOK_URL, { method: "POST" });
+      console.log("[Scheduler] Deploy hook:", res.status);
+    } catch (err) {
+      console.error("[Scheduler] Deploy hook error:", err);
+    }
+  }
+
+  // 4. Refresh KV cache (if deployed)
+  if (env.CACHE_REFRESH_URL && env.CACHE_REFRESH_TOKEN) {
+    try {
+      const res = await fetch(`${env.CACHE_REFRESH_URL}?token=${env.CACHE_REFRESH_TOKEN}`, { method: "POST" });
+      console.log("[Scheduler] Cache refresh:", res.status);
+    } catch (err) {
+      console.error("[Scheduler] Cache refresh error:", err);
+    }
+  }
   },
 };
