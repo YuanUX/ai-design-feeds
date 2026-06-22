@@ -91,9 +91,17 @@ export async function fetchEntries(): Promise<Entry[]> {
   return all.filter(e => validImage(e.image)).slice(0, 100);
 }
 
+// Reject non-image media (e.g. CSS-Tricks ships .mp4/.mov in <enclosure>)
+function isLikelyImage(url: string | null | undefined): boolean {
+  if (!url || typeof url !== 'string') return false;
+  const clean = url.split(/[?#]/)[0].toLowerCase();
+  return !/\.(mp4|m4v|mov|webm|mkv|avi|mpg|mpeg|mp3|wav|ogg|oga|m4a|pdf|zip)$/.test(clean);
+}
+
 function validImage(url: string | null | undefined): boolean {
   if (!url || typeof url !== 'string') return false;
-  return url.startsWith('http://') || url.startsWith('https://');
+  if (!(url.startsWith('http://') || url.startsWith('https://'))) return false;
+  return isLikelyImage(url);
 }
 
 async function fetchFromCache(): Promise<Entry[] | null> {
@@ -188,14 +196,16 @@ function estimateMinutes(text: string | undefined): number | null {
 }
 
 function pickImage(item: any): string | null {
-  if (item.enclosure?.url) return item.enclosure.url;
-  const m1 = item['media:content']?.url || item['media:content']?.$?.url;
-  if (m1) return m1;
-  const m2 = item['media:thumbnail']?.url || item['media:thumbnail']?.$?.url;
-  if (m2) return m2;
+  const candidates = [
+    item.enclosure?.url,
+    item['media:content']?.url || item['media:content']?.$?.url,
+    item['media:thumbnail']?.url || item['media:thumbnail']?.$?.url,
+  ];
+  const media = candidates.find(isLikelyImage);
+  if (media) return media;
   const html = item['content:encoded'] || item.content || '';
   const match = typeof html === 'string' ? html.match(/<img[^>]+src=["']([^"']+)["']/i) : null;
-  if (match?.[1]) return match[1];
+  if (match?.[1] && isLikelyImage(match[1])) return match[1];
   return null;
 }
 

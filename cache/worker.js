@@ -46,9 +46,17 @@ function estimateMinutes(text) {
   return Math.max(1, Math.round(words / 220)) || 1;
 }
 
+// Reject non-image media (e.g. CSS-Tricks ships .mp4/.mov in <enclosure>)
+function isLikelyImage(url) {
+  if (!url || typeof url !== 'string') return false;
+  const clean = url.split(/[?#]/)[0].toLowerCase();
+  return !/\.(mp4|m4v|mov|webm|mkv|avi|mpg|mpeg|mp3|wav|ogg|oga|m4a|pdf|zip)$/.test(clean);
+}
+
 function validImage(url) {
   if (!url || typeof url !== 'string') return false;
-  return url.startsWith('http://') || url.startsWith('https://');
+  if (!(url.startsWith('http://') || url.startsWith('https://'))) return false;
+  return isLikelyImage(url);
 }
 
 function sourceCategory(source) {
@@ -110,7 +118,9 @@ async function parseRssFeed(url, source) {
       const enclosureMatch = xmlItem.match(/<enclosure[^>]+url=["']([^"']+)["']/i);
       const mediaContentMatch = xmlItem.match(/<media:content[^>]+url=["']([^"']+)["']/i);
       const mediaThumbMatch = xmlItem.match(/<media:thumbnail[^>]+url=["']([^"']+)["']/i);
-      const image = enclosureMatch?.[1] || mediaContentMatch?.[1] || mediaThumbMatch?.[1] || null;
+      // pick the first candidate that's actually an image; skip video/audio enclosures
+      const image = [enclosureMatch?.[1], mediaContentMatch?.[1], mediaThumbMatch?.[1]]
+        .find(isLikelyImage) || null;
 
       const dateStr = xmlItem.match(/<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i)?.[1]
         || xmlItem.match(/<dc:date[^>]*>([\s\S]*?)<\/dc:date>/i)?.[1]
