@@ -20,24 +20,28 @@ const INITIAL_SIZE = 8;
 const initial = LIST.slice(0, INITIAL_SIZE);
 const remaining = LIST.slice(INITIAL_SIZE);
 
-// extract real topics from article categories
-const catCount = new Map<string, number>();
-const catNorm = new Map<string, string>();
-for (const e of entries) {
-  if (!e.category) continue;
-  const raw = e.category.trim();
-  const key = raw.toLowerCase().replace(/[/].*$/, '').trim();
-  if (!key) continue;
-  catCount.set(key, (catCount.get(key) || 0) + 1);
-  if (!catNorm.has(key)) {
-    const specials: Record<string, string> = { ai: 'AI', ux: 'UX', ui: 'UI' };
-    catNorm.set(key, specials[key] || raw.replace(/[/].*$/, '').trim().replace(/\b\w/g, c => c.toUpperCase()));
-  }
+// consolidate categories into curated topics
+const TOPICS = ['AI', 'Design', 'UX', 'Gear', 'Product-Design', 'Product-Management', 'UI', 'A2ui'];
+
+function normalizeCategory(raw: string | null | undefined): string {
+  if (!raw) return '';
+  const lower = raw.toLowerCase().trim();
+  if (lower.includes('a2ui')) return 'A2ui';
+  if (lower === 'ai' || lower === 'artificial intelligence' || lower.includes('machine learning') || lower.includes('deep learning')) return 'AI';
+  if (lower.includes('design')) return 'Design';
+  if (lower === 'ux' || lower === 'user experience') return 'UX';
+  if (lower.includes('gear')) return 'Gear';
+  if (lower.includes('product-design') || lower.includes('product design')) return 'Product-Design';
+  if (lower.includes('product-management') || lower.includes('product management') || lower === 'pm') return 'Product-Management';
+  if (lower === 'ui' || lower === 'user interface') return 'UI';
+  return '';
 }
-const topics = [...catCount.entries()]
-  .sort((a, b) => b[1] - a[1])
-  .slice(0, 8)
-  .map(([key]) => catNorm.get(key)!);
+
+for (const e of entries) {
+  e.category = normalizeCategory(e.category);
+}
+
+const topics = TOPICS;
 
 const jsonData = JSON.stringify(LIST.map(e => ({
   title: e.title,

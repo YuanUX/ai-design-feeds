@@ -59,7 +59,7 @@ export async function fetchEntries(): Promise<Entry[]> {
         date: parseDate(item),
         source: f.name,
         image: pickImage(item),
-        category: firstCategory(item),
+        category: firstCategory(item) || sourceCategory(f.name),
         summary: clampWords(textOnly(item.contentSnippet || item.summary || item['content:encoded'] || item.content || ''), 45),
         minutes: estimateMinutes(item.contentSnippet || item.summary || ''),
       }));
@@ -139,6 +139,30 @@ function firstCategory(item: any): string | null {
   const cats = Array.isArray(item.categories) ? item.categories : (item.category ? [item.category] : []);
   if (!cats?.length) return null;
   return String(cats[0]).trim() || null;
+}
+
+function sourceCategory(source: string): string | null {
+  const map: Record<string, string> = {
+    'UX Collective': 'UX',
+    'UX Planet': 'UX',
+    'A List Apart': 'Design',
+    'Figma Blog': 'Design',
+    'Sidebar.io': 'UI',
+    'Hugging Face Blog': 'AI',
+    'DeepLearning.AI': 'AI',
+    'AssemblyAI Blog': 'AI',
+    'Google Research': 'AI',
+    'Meta AI': 'AI',
+    'MIT Technology Review': 'AI',
+    'Wired AI': 'AI',
+    'The Verge': 'AI',
+    'TechCrunch': 'AI',
+    'Ars Technica': 'AI',
+  };
+  for (const [key, cat] of Object.entries(map)) {
+    if (source.startsWith(key)) return cat;
+  }
+  return null;
 }
 
 function estimateMinutes(text: string | undefined): number | null {

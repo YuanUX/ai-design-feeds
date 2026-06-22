@@ -47,6 +47,35 @@ function validImage(url) {
   return url.startsWith('http://') || url.startsWith('https://');
 }
 
+function sourceCategory(source) {
+  const map = {
+    'UX Collective': 'UX',
+    'UX Planet': 'UX',
+    'A List Apart': 'Design',
+    'Figma Blog': 'Design',
+    'Sidebar.io': 'UI',
+    'Hugging Face Blog': 'AI',
+    'DeepLearning.AI': 'AI',
+    'AssemblyAI Blog': 'AI',
+    'Google Research': 'AI',
+    'Meta AI': 'AI',
+    'MIT Technology Review': 'AI',
+    'Wired AI': 'AI',
+    'The Verge': 'AI',
+    'TechCrunch': 'AI',
+    'Ars Technica': 'AI',
+    'Stability AI Blog': 'AI',
+    'Designer News': 'Design',
+    'Superhuman Blog': 'Product-Design',
+    'Linear Blog': 'Product-Design',
+    'Notion Blog': 'Product-Design',
+  };
+  for (const [key, cat] of Object.entries(map)) {
+    if (source.startsWith(key)) return cat;
+  }
+  return '';
+}
+
 async function parseRssFeed(url, source) {
   try {
     const res = await fetch(url, {
@@ -81,6 +110,10 @@ async function parseRssFeed(url, source) {
         || xmlItem.match(/<dc:date[^>]*>([\s\S]*?)<\/dc:date>/i)?.[1]
         || '';
 
+      const categoryRaw = xmlItem.match(/<category[^>]*>([\s\S]*?)<\/category>/i)?.[1]?.trim() || '';
+      const categoryMatch = textOnly(categoryRaw.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1'));
+      const category = categoryMatch || sourceCategory(source);
+
       items.push({
         title,
         link,
@@ -89,6 +122,7 @@ async function parseRssFeed(url, source) {
         image: image || null,
         summary,
         minutes: estimateMinutes(cleaned),
+        category,
       });
     }
 
