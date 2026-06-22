@@ -2,6 +2,12 @@ name = "aidesignfeeds-subscribe"
 main = "worker.js"
 compatibility_date = "2024-09-25"
 
-[vars]
-# Resend audience ID — set this after creating your audience in Resend
-RESEND_AUDIENCE_ID = ""
+[[send_email]]
+name = "EMAIL"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "d6ff1f328dd54c2db72e14d3227207bd"
+
+routes = [{ pattern = "subscribe.aidesignfeeds.com", custom_domain = true }]
+workers_dev = false

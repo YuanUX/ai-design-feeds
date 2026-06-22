@@ -22,6 +22,20 @@ function json(body, status = 200, origin) {
   });
 }
 
+function htmlResponse(body) {
+  return new Response(body, {
+    status: 200,
+    headers: { "content-type": "text/html;charset=utf-8" },
+  });
+}
+
+const UNSUBSCRIBE_PAGE = `<!DOCTYPE html>
+<html><body style="font-family:sans-serif;padding:40px;text-align:center">
+<h2>You've been unsubscribed.</h2>
+<p style="color:#555">Sorry to see you go.</p>
+<p style="color:#999;font-size:13px">If this was a mistake, subscribe again at <a href="https://aidesignfeeds.com">aidesignfeeds.com</a>.</p>
+</body></html>`;
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("origin") || "";
@@ -34,23 +48,14 @@ export default {
     if (request.method === "GET") {
       const url = new URL(request.url);
       const unsubEmail = url.searchParams.get("unsubscribe");
-      if (unsubEmail && env.RESEND_API_KEY && env.RESEND_AUDIENCE_ID) {
+      if (unsubEmail && env.KV) {
         try {
-          await fetch(
-            `https://api.resend.com/audiences/${env.RESEND_AUDIENCE_ID}/contacts/${encodeURIComponent(unsubEmail)}`,
-            {
-              method: "DELETE",
-              headers: { "Authorization": `Bearer ${env.RESEND_API_KEY}` },
-            }
-          );
+          await env.KV.delete("sub:" + unsubEmail.trim().toLowerCase());
         } catch (err) {
-          console.error("Unsubscribe error:", err);
+          console.error("Unsubscribe KV error:", err);
         }
       }
-      return new Response(
-        `<html><body style="font-family:sans-serif;padding:40px;text-align:center"><h2>You've been unsubscribed.</h2><p>Sorry to see you go.</p></body></html>`,
-        { status: 200, headers: { "content-type": "text/html;charset=utf-8" } }
-      );
+      return htmlResponse(UNSUBSCRIBE_PAGE);
     }
 
     if (request.method !== "POST") {
@@ -73,48 +78,19 @@ export default {
       return json({ error: "Invalid email address" }, 400, origin);
     }
 
-    if (!env.RESEND_API_KEY) {
-      console.error("Missing RESEND_API_KEY");
-      return json({ error: "Server configuration error" }, 500, origin);
-    }
-
     const domain = env.DOMAIN || "aidesignfeeds.com";
-    const workerDomain = env.WORKER_DOMAIN || `subscribe.${domain}`;
-    const fromAddress = `newsletter@${domain}`;
 
     try {
-      // 1. Add contact to Resend audience (or use a default one)
-      if (env.RESEND_AUDIENCE_ID) {
-        const contactRes = await fetch(
-          `https://api.resend.com/audiences/${env.RESEND_AUDIENCE_ID}/contacts`,
-          {
-            method: "POST",
-            headers: {
-              "Authorization": `Bearer ${env.RESEND_API_KEY}`,
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({ email }),
-          }
-        );
-        if (!contactRes.ok) {
-          const err = await contactRes.text();
-          console.error("Resend contacts API error:", contactRes.status, err);
-        }
+      if (env.KV) {
+        await env.KV.put("sub:" + email, JSON.stringify({ email, subscribedAt: new Date().toISOString() }));
       }
 
-      // 2. Send confirmation email
-      const emailRes = await fetch("https://api.resend.com/emails", {
-        method: "POST",
-        headers: {
-          "Authorization": `Bearer ${env.RESEND_API_KEY}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          from: `AI Design Feeds <${fromAddress}>`,
-          to: email,
-          subject: "Welcome to AI Design Feeds!",
-          html: `<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px">
-  <h1 style="font-size:22px;margin:0 0 8px">You're subscribed! 🎉</h1>
+      await env.EMAIL.send({
+        to: email,
+        from: { email: "newsletter@" + domain, name: "AI Design Feeds" },
+        subject: "Welcome to AI Design Feeds!",
+        html: `<div style="font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,sans-serif;max-width:480px;margin:0 auto;padding:32px 24px">
+  <h1 style="font-size:22px;margin:0 0 8px">You're subscribed!</h1>
   <p style="color:#555;line-height:1.6;margin:0 0 24px">
     Thanks for joining AI Design Feeds. Every week we curate the best articles at the intersection of AI and design — delivered straight to your inbox.
   </p>
@@ -124,18 +100,11 @@ export default {
   <hr style="border:none;border-top:1px solid #eee;margin:24px 0" />
   <p style="color:#aaa;font-size:12px;margin:0">
     AI Design Feeds &middot; Curating the best of AI + Design<br/>
-    <a href="https://${workerDomain}/?unsubscribe=${encodeURIComponent(email)}" style="color:#999;font-size:11px">Unsubscribe</a>
+    <a href="https://subscribe.${domain}/?unsubscribe=${encodeURIComponent(email)}" style="color:#999;font-size:11px">Unsubscribe</a>
   </p>
 </div>`,
-          text: `You're subscribed!\n\nThanks for joining AI Design Feeds. Every week we curate the best articles at the intersection of AI and design — delivered straight to your inbox.\n\nCheck out the latest stories at https://${domain}\n\nTo unsubscribe: https://${workerDomain}/?unsubscribe=${encodeURIComponent(email)}`,
-        }),
+        text: "You're subscribed!\n\nThanks for joining AI Design Feeds. Every week we curate the best articles at the intersection of AI and design — delivered straight to your inbox.\n\nCheck out the latest stories at https://" + domain + "\n\nTo unsubscribe: https://subscribe." + domain + "/?unsubscribe=" + encodeURIComponent(email),
       });
-
-      if (!emailRes.ok) {
-        const err = await emailRes.text();
-        console.error("Resend email API error:", emailRes.status, err);
-        return json({ error: "Failed to send confirmation" }, 500, origin);
-      }
 
       return json({ ok: true }, 200, origin);
     } catch (err) {

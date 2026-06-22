@@ -516,7 +516,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
             active = topic;
             var source = getSource();
             if (list) list.innerHTML = '';
-            renderList(source, 0, INIT);
+            renderList(source, 1, INIT);
             setBtnLabel(source);
             var links = nav ? nav.querySelectorAll('[data-topic]') : [];
             for (var i = 0; i < links.length; i++) {
@@ -546,7 +546,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
           }
 
           document.addEventListener('DOMContentLoaded', function() {
-            renderList(all, 0, INIT);
+            renderList(all, 1, INIT);
             setBtnLabel(all);
             renderRecos();
             if (btn) btn.addEventListener('click', renderMore);
@@ -567,7 +567,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
 
       <script>
         const CACHE_DOMAIN = 'https://cache.aidesignfeeds.com';
-        const SUBSCRIBE_URL = 'https://subscribe.aidesignfeeds.com';
+        const SUBSCRIBE_URL = 'https://aidesignfeeds-subscribe.yuanyuan-hu.workers.dev';
 
         const heroBtn = document.querySelector('.hero-read-btn');
         if (heroBtn) {
