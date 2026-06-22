@@ -43,7 +43,7 @@ for (const e of entries) {
 
 const topics = TOPICS;
 
-const jsonData = JSON.stringify(LIST.map(e => ({
+const jsonData = JSON.stringify(entries.map(e => ({
   title: e.title,
   link: e.link,
   date: e.date.toISOString(),
@@ -252,7 +252,8 @@ const jsonData = JSON.stringify(LIST.map(e => ({
           function setBtnLabel(source) {
             if (!btn) return;
             var shown = getShown();
-            var left = source.length - shown;
+            // exclude the hero (source[0]) from the remaining count
+            var left = (source.length - 1) - shown;
             if (left > 0) {
               btn.textContent = 'Load more \u2193';
               btn.disabled = false;
@@ -346,7 +347,8 @@ const jsonData = JSON.stringify(LIST.map(e => ({
             try {
               var source = getSource();
               var shown = getShown();
-              renderList(source, shown, STEP);
+              // hero occupies source[0]; the list always starts at source[1]
+              renderList(source, shown + 1, STEP);
               setBtnLabel(source);
             } catch (err) {
               console.error('[AIDesignFeeds] renderMore error:', err);
@@ -356,7 +358,7 @@ const jsonData = JSON.stringify(LIST.map(e => ({
           }
 
           document.addEventListener('DOMContentLoaded', function() {
-            renderList(all, 0, INIT);
+            renderList(all, 1, INIT);
             setBtnLabel(all);
             renderRecos();
             if (btn) btn.addEventListener('click', renderMore);
